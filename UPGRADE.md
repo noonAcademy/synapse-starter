@@ -20,6 +20,10 @@ back to). The app must keep booting at every step. **Builder-owned paths are unt
 their pages, their `SPEC.md`, their queries, anything the template doesn't ship. And you
 **NEVER push to the template repo** — the `template` remote is read-only, forever.
 
+The only boot/verify exception is an active pending-entry compatibility group: current-main files
+may intentionally be incomplete between its recipes, so health is required on the final assembled
+tree, never the temporary states inside the group.
+
 ## Ownership in one breath
 
 - **Synapse-owned** → copy freely from the template (overwrites, additions, deletions).
@@ -70,7 +74,20 @@ When in doubt about a path: it's builder-owned. Skip it and flag it in the repor
    Pending = entries **newer than local**. Compare versions numerically, part by part
    (`2026.07.16` → `[2026, 7, 16]`; a `.N` suffix is a fourth part; missing parts are 0).
    Never compare as strings.
-3. **Apply pending entries oldest → newest.** For each entry:
+3. **Check `UPGRADES.md` for an active pending-entry compatibility group.** A single-hop copy
+   always lands the file from current `template/main`, not the historical file described by the
+   entry. A later release may therefore declare that a consecutive set of pending recipes must be
+   applied atomically when current files depend on a later entry in that set.
+   - Apply entries before the group normally.
+   - Inside the group, follow every pending recipe oldest → newest, including its commands and
+     guided edits, except only the steps the group explicitly marks as superseded. Do **not** run
+     intermediate verification, change `TEMPLATE_VERSION`, or commit between grouped entries.
+   - After all grouped recipes are present, run their Verify sections oldest → newest against the
+     final working tree. Skip or replace only the checks named by the group; every other red still
+     means **STOP**. Then set `TEMPLATE_VERSION` to the newest grouped entry, run the group's
+     deferred version/release checks, and commit the group once. List every grouped version in the
+     upgrade report.
+4. **Apply other pending entries oldest → newest.** For each entry:
    - Follow its recipe steps **in order**. Every step is an "ensure" — if its guard says
      the clone already has it, skip it. Copies come from `template/main`
      (`git checkout template/main -- <path>`); that's the single-hop rule, so a copy step
@@ -81,7 +98,7 @@ When in doubt about a path: it's builder-owned. Skip it and flag it in the repor
    - On green: set `TEMPLATE_VERSION` to that entry's version and commit the entry as one
      commit (`kit upgrade: <version>`). A later failure then resumes from here, not from
      scratch.
-4. **Never widen the blast radius.** If a recipe step conflicts with something the builder
+5. **Never widen the blast radius.** If a recipe step conflicts with something the builder
    built (a copy target they modified, a guided edit that won't reconcile), do **not**
    force it: skip the step, keep their version, note it in the report. An imperfect upgrade
    that respects the app beats a perfect one that breaks it.

@@ -86,6 +86,8 @@ small multiples. Mirror category order and the value axis in RTL.
 
 Normal text needs 4.5:1; large text and non-text indicators need 3:1. Measure the composed pair,
 including alpha text over the actual surface. Never assume a token name proves contrast.
+Readable hints, captions, timestamps and help use `text-ink-muted`. Reserve `text-ink-faint` for
+disabled or nonessential decorative text, never active copy.
 
 Known safe intentions:
 

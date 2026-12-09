@@ -8,7 +8,9 @@ description: >-
 
 > Fetch the live copy before use:
 > https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-design-system/SKILL.md
-> On fetch failure, use this file. Read [`brand.md`](brand.md) with it.
+> Fetch its companion guide too:
+> https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-design-system/brand.md
+> On fetch failure, use this file and the local [`brand.md`](brand.md).
 
 # Proven Routes for Synapse
 
@@ -20,8 +22,10 @@ only tokens in shared `client/app/theme.css`. Components always consume semantic
 
 - Page `bg-surface`, premium cards `rounded-card border border-line bg-card shadow-card`.
 - One Noon-green primary action: `rounded-button bg-primary text-on-primary`, pressed
-  `bg-primary-strong`. Large/medium buttons are 40px; small/extra-small are 32px.
-- Text: `text-ink`, secondary `text-ink-muted`, hints `text-ink-faint`, links `text-link`.
+  `bg-primary-strong`, focus `outline-ink`. Large/medium buttons are 40px; small/extra-small are
+  32px.
+- Text: `text-ink`; readable secondary, hint and caption copy `text-ink-muted`; links `text-link`.
+  Reserve `text-ink-faint` for disabled or nonessential decorative text, never active copy.
 - Next/Terracotta is a separate role: `bg-next-surface`, `text-next-mark`, `text-next-ink`.
   Never reuse it for danger, a generic accent or the primary action.
 - Status hues carry meaning only. Use the hue for an indicator/border and the AA text role on
@@ -48,7 +52,7 @@ apply in both modes.
 :root {
   --app-face: #5fd3a8;
   --noon-primary: #5fa0e0;
-  --noon-primary-strong: #2d6ac1;
+  --noon-primary-strong: #468bce;
   --noon-primary-ink: #2d6ac1;
 }
 :root[data-theme="dark"] {
@@ -76,7 +80,7 @@ either `--noon-*` inputs or public `--color-*`/`--shadow-*` outputs must never r
 | Intent | Utility |
 |---|---|
 | Page, card, raised, quiet | `bg-surface`, `bg-card`, `bg-raised`, `bg-muted` |
-| Main text, secondary, hint | `text-ink`, `text-ink-muted`, `text-ink-faint` |
+| Main text; readable secondary/hint/caption; disabled/decorative | `text-ink`; `text-ink-muted`; `text-ink-faint` |
 | Primary action | `bg-primary text-on-primary`, `bg-primary-strong` |
 | Text action / link | `text-primary-ink`, `text-link`, `text-link-pressed` |
 | Next | `bg-next-surface`, `text-next-mark`, `text-next-ink` |
