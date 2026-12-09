@@ -25,6 +25,44 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 
 ---
 
+## 2026.12.09.2 — retire the old illustration and display-font pack
+
+### What changed
+
+Fresh clones no longer carry the unused 38-file character/doodle illustration cast or the
+Quicksand and Tajawal display fonts. Proven Routes uses IBM Plex Sans Arabic throughout, and the
+template had no runtime import of the retired artwork. The obsolete Biome exclusion is gone.
+
+### Why a clone should care
+
+The old optional asset library was a second visual language after the design-system replacement.
+Removing it keeps new work on Proven Routes and reduces unused template weight. A clone that
+already chose one of those assets is protected by the guarded recipe below.
+
+### Recipe
+
+1. Search before deleting:
+
+   ```bash
+   rg -n 'brand/illustrations|Quicksand|Tajawal' client/app client/app/theme.css
+   ```
+
+2. If the search has no matches, delete the files under `client/brand/illustrations/` and the
+   four retired font files `Quicksand-Bold.woff2`, `Tajawal-Bold.woff2`,
+   `OFL-Quicksand.txt`, and `OFL-Tajawal.txt`. Skip a path already absent.
+3. If the search finds a builder-owned import or font override, do not delete its dependency and
+   do not rewrite that builder file. Keep only the required legacy file(s), list them in the
+   upgrade report, and offer a separate builder-approved migration.
+4. Copy Synapse-owned `biome.json` from current template `main` when it still excludes
+   `client/brand/illustrations`.
+
+### Verify
+
+- `npm run verify` and `npm run build` pass.
+- `rg -n 'brand/illustrations|Quicksand|Tajawal' client/app .agents AGENTS.md biome.json` has no
+  active hit in a fresh clone (historical `UPGRADES.md` entries are expected).
+- `client/brand/fonts/` contains only IBM Plex Sans Arabic faces and their OFL licence.
+
 ## 2026.12.09 — Proven Routes design foundation
 
 ### What changed
