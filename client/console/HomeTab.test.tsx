@@ -106,7 +106,9 @@ describe('<HomeTab />', () => {
     expect(await screen.findByText('SYNAPSE_APP_SECRET — missing')).toBeTruthy();
     expect(screen.getByText(/Add the missing key/)).toBeTruthy();
     // The portal pointer comes from the overview's base URL.
-    expect(screen.getByText('https://citadel.example/portal/replit-apps')).toBeTruthy();
+    expect(screen.getByText('https://citadel.example/portal/replit-apps').className).toContain(
+      'break-all',
+    );
   });
 
   it('marks the optional base URL as default, not missing', async () => {
@@ -124,9 +126,13 @@ describe('<HomeTab />', () => {
     expect(screen.getByText('APP_OAUTH_REDIRECT_URI — not set')).toBeTruthy();
     expect(screen.getByText('APP_SESSION_SECRET — not set')).toBeTruthy();
     expect(screen.getByText('openssl rand -hex 32')).toBeTruthy();
-    expect(screen.getByText('https://<your-app>.replit.app/oauth/callback')).toBeTruthy();
+    expect(screen.getByText('https://<your-app>.replit.app/oauth/callback').className).toContain(
+      'break-all',
+    );
     // The portal step, pointed at the Citadel this app is actually connected to.
-    expect(screen.getByText('https://citadel.example/portal/replit-apps')).toBeTruthy();
+    expect(screen.getByText('https://citadel.example/portal/replit-apps').className).toContain(
+      'break-all',
+    );
 
     // ...and the four checks stay green: a workspace that hasn't deployed isn't broken.
     await waitFor(() => expect(screen.getAllByText('Done')).toHaveLength(4));
@@ -218,7 +224,10 @@ describe('<HomeTab />', () => {
 
     expect(await screen.findByText(/didn't accept this app's keys/)).toBeTruthy();
     expect(screen.getByText(/re-running won't change that/)).toBeTruthy();
-    expect(screen.getByText(`${READY_OVERVIEW.baseUrl}/portal/replit-apps`)).toBeTruthy();
+    expect(screen.getByText(`${READY_OVERVIEW.baseUrl}/portal/replit-apps`).className).toContain(
+      'break-all',
+    );
+    expect(screen.getByText(READY_OVERVIEW.appId).className).toContain('break-all');
     // The retry advice is split across nodes (`Press <strong>Run</strong> again…`), which
     // getByText/queryByText never match as one string — so check the whole rendered text.
     expect(container.textContent).not.toMatch(/Run again to retry/);

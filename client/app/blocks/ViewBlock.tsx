@@ -1,3 +1,4 @@
+import { AppErrorState, AppSkeleton } from '../../brand/AsyncState';
 import { useI18n } from '../../brand/i18n';
 import { useView, type ViewData } from '../../useView';
 import { AppCard, AppEmptyState, DataTable } from '../ui';
@@ -13,9 +14,15 @@ export function ViewBlock({ name }: { name: string }) {
 
   return (
     <AppCard>
-      {state.status === 'loading' && <p className="text-body text-ink-muted">{t('loading')}</p>}
-      {state.status === 'error' && <AppEmptyState>{t('dataUnavailable')}</AppEmptyState>}
-      {state.status === 'ready' && <ViewBlockBody view={state.data} />}
+      {state.status === 'loading' && <AppSkeleton label={t('loading')} />}
+      {state.status === 'error' && (
+        <AppErrorState
+          message={t('dataUnavailable')}
+          retryLabel={t('retry')}
+          onRetry={state.retry}
+        />
+      )}
+      {state.status === 'ready' && <ViewBlockBody view={state.data} onRetry={state.retry} />}
     </AppCard>
   );
 }
@@ -31,7 +38,7 @@ function unavailableReason(view: ViewData): 'notConnected' | 'loadFailed' | 'noD
   return null;
 }
 
-function ViewBlockBody({ view }: { view: ViewData }) {
+function ViewBlockBody({ view, onRetry }: { view: ViewData; onRetry: () => void }) {
   const { t, formatNumber, formatRelative } = useI18n();
   const unavailable = unavailableReason(view);
 
@@ -40,18 +47,20 @@ function ViewBlockBody({ view }: { view: ViewData }) {
       <h3 className="text-body font-semibold text-ink">{view.title}</h3>
       <p className="text-body text-ink-muted">{view.description}</p>
       {view.configured && view.dataAsOf !== null && (
-        <p className="mt-1 text-caption text-ink-faint">
+        <p className="mt-1 text-caption text-ink-muted">
           {t('updated', { time: formatRelative(view.dataAsOf) })}
         </p>
       )}
 
       <div className="mt-4">
-        {unavailable !== null ? (
+        {unavailable === 'loadFailed' ? (
+          <AppErrorState message={t('loadFailed')} retryLabel={t('retry')} onRetry={onRetry} />
+        ) : unavailable !== null ? (
           <AppEmptyState>{t(unavailable)}</AppEmptyState>
         ) : (
           <>
             {view.truncated && (
-              <p className="mb-2 text-caption text-warning">
+              <p className="mb-2 text-caption text-warning-ink">
                 {t('truncated', { count: formatNumber(view.rows.length) })}
               </p>
             )}

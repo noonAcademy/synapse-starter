@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { relativeTime } from '../format';
 import { RowsTable } from '../RowsTable';
-import { Button, Disclosure, EmptyState, SectionHeading } from '../ui';
+import {
+  Button,
+  Card,
+  CODE_CLASS,
+  Disclosure,
+  EmptyState,
+  ErrorState,
+  SELECT_CLASS,
+  SectionHeading,
+  Skeleton,
+} from '../ui';
 import { useJson } from '../useJson';
 import type { TabId } from './ConsoleApp';
 
@@ -40,9 +50,9 @@ export function ViewsTab({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
         Pages in your app that show live Noon data.
       </SectionHeading>
 
-      {list.status === 'loading' && <p className="text-sm text-slate-500">Loading your views…</p>}
+      {list.status === 'loading' && <Skeleton label="Loading your views" />}
       {list.status === 'error' && (
-        <p className="text-sm text-rose-600">Couldn't load your views: {list.message}</p>
+        <ErrorState message={`Couldn't load your views: ${list.message}`} onRetry={list.retry} />
       )}
 
       {list.status === 'ready' &&
@@ -99,11 +109,11 @@ function ViewPicker({
   if (views.length > 8) {
     return (
       <label className="block">
-        <span className="text-sm font-medium text-slate-700">Choose a view</span>
+        <span className="text-sm font-medium text-ink">Choose a view</span>
         <select
           value={selected ?? ''}
           onChange={(e) => onSelect(e.target.value)}
-          className="mt-1.5 block w-full max-w-md rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+          className={`mt-1.5 block w-full max-w-md ${SELECT_CLASS}`}
         >
           {views.map((v) => (
             <option key={v.name} value={v.name}>
@@ -124,14 +134,12 @@ function ViewPicker({
             type="button"
             onClick={() => onSelect(v.name)}
             aria-current={active ? 'true' : undefined}
-            className={`w-full min-w-0 rounded-lg border px-3 py-2 text-left transition-colors sm:w-64 ${
-              active
-                ? 'border-indigo-300 bg-indigo-50'
-                : 'border-slate-200 bg-white hover:bg-slate-50'
+            className={`w-full min-w-0 rounded-tile border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink sm:w-64 ${
+              active ? 'border-primary bg-primary/15' : 'border-line bg-card hover:bg-muted'
             }`}
           >
-            <span className="block truncate text-sm font-medium text-slate-900">{v.title}</span>
-            <span className="block truncate text-xs text-slate-400">{v.description}</span>
+            <span className="block truncate text-sm font-medium text-ink">{v.title}</span>
+            <span className="block truncate text-xs text-ink-muted">{v.description}</span>
           </button>
         );
       })}
@@ -143,17 +151,19 @@ function ViewDetail({ name }: { name: string }) {
   const state = useJson<ReadResult>(`/__synapse/reads/${name}`);
 
   if (state.status === 'loading') {
-    return <p className="text-sm text-slate-500">Loading…</p>;
+    return <Skeleton label="Loading this view" />;
   }
   if (state.status === 'error') {
-    return <p className="text-sm text-rose-600">Couldn't load this view: {state.message}</p>;
+    return (
+      <ErrorState message={`Couldn't load this view: ${state.message}`} onRetry={state.retry} />
+    );
   }
 
   const read = state.data;
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h3 className="text-sm font-semibold text-slate-900">{read.title}</h3>
-      <p className="text-sm text-slate-500">{read.description}</p>
+    <Card className="min-w-0">
+      <h3 className="text-sm font-semibold text-ink">{read.title}</h3>
+      <p className="text-sm text-ink-muted">{read.description}</p>
       <Freshness read={read} />
 
       <div className="mt-4">
@@ -165,13 +175,13 @@ function ViewDetail({ name }: { name: string }) {
             press Run to load the data.
           </EmptyState>
         ) : read.error ? (
-          <p className="text-sm text-rose-600">Couldn't fetch the data: {read.error}</p>
+          <ErrorState message={`Couldn't fetch the data: ${read.error}`} onRetry={state.retry} />
         ) : read.rows.length === 0 || read.columns.length === 0 ? (
           <EmptyState>This view came back empty — no rows to show right now.</EmptyState>
         ) : (
           <>
             {read.truncated && (
-              <p className="mb-2 text-xs text-amber-700">
+              <p className="mb-2 text-xs text-warning-ink">
                 Showing the first {read.rows.length.toLocaleString()} rows (there were more).
               </p>
             )}
@@ -182,16 +192,14 @@ function ViewDetail({ name }: { name: string }) {
 
       <div className="mt-4">
         <Disclosure summary="See the query behind this">
-          <pre className="min-w-0 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            {read.sql}
-          </pre>
-          <p className="mt-1 text-xs text-slate-400">
+          <pre className={CODE_CLASS}>{read.sql}</pre>
+          <p className="mt-1 text-xs text-ink-muted">
             registry {read.registryVersion} · skill {read.skillVersion} ·{' '}
             <code className="font-mono">server/queries/{read.name}.sql.ts</code>
           </p>
         </Disclosure>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -200,7 +208,7 @@ function Freshness({ read }: { read: ReadResult }) {
     return null;
   }
   return (
-    <p className="mt-1 text-xs text-slate-400">
+    <p className="mt-1 text-xs text-ink-muted">
       Updated {relativeTime(read.dataAsOf)} · Noon refreshes this about twice a day.
     </p>
   );

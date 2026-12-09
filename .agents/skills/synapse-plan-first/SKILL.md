@@ -34,8 +34,8 @@ Work through the SPEC sections in order — each one is roughly one or two quest
 3. **Look & feel** — at most TWO light questions; don't let this bloat the interview:
    - "Where will people use this — a desk, a phone in a classroom? And in which language(s)?"
      (covers context + language, including whether the app is Arabic-first/RTL)
-   - "Apps start on Noon's brand look (warm paper, terracotta, Quicksand titles) with the Noon
-     logo. Keep it as is, or do you have something else in mind — a colour, a feel, another
+   - "Apps start on Noon's Proven Routes look (clean light/dark surfaces, green actions and
+     premium rounded cards) with the Noon logo. Keep it as is, or do you have something else in mind — a colour, a feel, another
      face colour for the logo?" (note what they say; no answer means the Noon default)
 4. **Data** — for every number they want: what it is, and how it's calculated. This is where
    most of the interview happens.
@@ -80,7 +80,7 @@ per-student live data needs redesigning *in the interview*, not at build time.
    Arabic-first, make Arabic the default with `lang="ar" dir="rtl"` on `<html>` in
    [`client/index.html`](../../../client/index.html), and if it is one language only, add
    `data-fixed-lang` there and remove the switch (**synapse-arabic-rtl**).
-   Build pages on brand by default (**synapse-design-system** and its `brand.md`); never
+   Build pages on the Proven Routes default (**synapse-design-system** and its `brand.md`); never
    hardcode colors in components.
 5. Only now does building start — usually via the **synapse-add-page** skill, one Data-table
    row at a time. The placeholder home page (`client/app/pages/home.tsx` rendering

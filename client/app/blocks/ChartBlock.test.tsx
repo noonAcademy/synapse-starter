@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChartBlock } from './ChartBlock';
 
@@ -86,13 +86,53 @@ describe('<ChartBlock />', () => {
   });
 
   it('distinguishes a failed read from an empty one', async () => {
-    stubFetch(viewPayload({ rows: [], error: 'SYNTAX_ERROR' }));
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => viewPayload({ rows: [], error: 'SYNTAX_ERROR' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        json: async () => viewPayload(),
+      });
+    vi.stubGlobal('fetch', fetch);
     render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
     expect(await screen.findByText(/couldn't load just now/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('610')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('names a mis-wired column instead of rendering a blank card', async () => {
     render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="enrolments" />);
     expect(await screen.findByText(/enrolments, which this data doesn't have/)).toBeTruthy();
+  });
+
+  it('shows a skeleton while loading and retries a failed network request', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        headers: { get: () => 'application/json' },
+        json: async () => ({}),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: async () => viewPayload(),
+      });
+    vi.stubGlobal('fetch', fetch);
+
+    render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
+    expect(screen.getByRole('status', { name: 'Loading…' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Active courses by type')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

@@ -49,6 +49,11 @@ describe('<VerifyChip /> + useVerify', () => {
 
     const chip = await screen.findByText('1 failing');
     fireEvent.click(chip);
+    const details = screen.getByRole('region', { name: 'Verification details' });
+    expect(details.className).toContain('inset-x-4');
+    expect(details.className).toContain('sm:start-auto');
+    expect(details.parentElement?.className).toContain('static');
+    expect(details.parentElement?.className).toContain('sm:relative');
     expect(screen.getByText('lint')).toBeTruthy();
     expect(screen.getByText(/lint error here/)).toBeTruthy();
   });

@@ -30,7 +30,7 @@ looking like one app.
   its own data path. Write the read (**noon-sql-analyst**), verify it
   (**synapse-verify-numbers**), then draw it. A chart makes a wrong number *more* persuasive.
 - **Never hardcode a color.** Not a hex, not a Tailwind palette class, not a Recharts default.
-  Series colors come from the `--color-chart-*` tokens of the Noon design system
+  Series colors come from the `--color-chart-*` tokens of the Proven Routes design system
   ([`client/brand/noon.css`](../../../client/brand/noon.css)) via `<ChartBlock>`, which re-reads
   them when the app switches between light and dark.
 - **Never use the semantic colors for series.** `--color-danger` means *something is wrong*.

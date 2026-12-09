@@ -16,7 +16,7 @@
 // Scope: client/app/** only — the SHIPPED app. The builder console (client/console/,
 // client/ui.tsx) keeps its own fixed styling on purpose and is never themed, so it is exempt.
 //
-// theme.css gets its own check (checkThemeFile). The Noon defaults (Ink & Light) live in the
+// theme.css gets its own check (checkThemeFile). The Proven Routes defaults live in the
 // synapse-owned client/brand/noon.css, which upgrades keep in sync; theme.css imports them first
 // and may then override any token or add new ones — an app is free to change its look. What it
 // may not hold is a style rule: the look reaches pages only through tokens, so a style rule there

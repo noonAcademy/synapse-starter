@@ -55,6 +55,9 @@ describe('<SettingsTab /> — Deployment sign-in', () => {
     expect(await screen.findByText('Needed before you deploy')).toBeTruthy();
     expect(screen.getAllByText('not set')).toHaveLength(2);
     expect(screen.getByText('APP_SESSION_SECRET')).toBeTruthy();
+    expect(screen.getByText('https://citadel.example/portal/replit-apps').className).toContain(
+      'break-all',
+    );
   });
 
   it('names a missing SYNAPSE_* key too, rather than showing two "set" pills and no cause', async () => {

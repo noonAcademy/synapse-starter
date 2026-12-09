@@ -1,8 +1,8 @@
 /* ────────────────────────────────────────────────────────────────────────────
    theme.css — this app's design tokens.
 
-   The default look is Noon's "Ink & Light" brand, from client/brand/noon.css
-   (colours in light and dark, Quicksand and IBM Plex Sans, radius, spacing),
+   The default is Noon's Proven Routes system, from client/brand/noon.css
+   (semantic light/dark roles, IBM Plex Sans Arabic, shapes, shadows and spacing),
    which kit upgrades keep current. Leave this file alone and the app is on
    brand.
 
@@ -20,5 +20,5 @@
 @import "../brand/noon.css";
 
 :root {
-  --app-face: #64d8ae;
+  --app-face: #5fd3a8;
 }

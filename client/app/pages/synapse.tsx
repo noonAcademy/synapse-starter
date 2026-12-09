@@ -85,7 +85,7 @@ function StatusCard({ overview }: { overview: LoadState<Overview> }) {
             <div className="flex flex-wrap justify-between gap-x-6 gap-y-1">
               <dt className="text-ink-muted">Connection</dt>
               <dd
-                className={`font-medium ${overview.data.connection.ok ? 'text-success' : 'text-warning'}`}
+                className={`font-medium ${overview.data.connection.ok ? 'text-success-ink' : 'text-warning-ink'}`}
               >
                 {overview.data.connection.ok ? 'Connected' : 'Not connected'}
               </dd>
@@ -95,14 +95,14 @@ function StatusCard({ overview }: { overview: LoadState<Overview> }) {
       </dl>
       {inWorkspace && (
         <>
-          <p className="mt-2 text-caption text-ink-faint">{overview.data.connection.detail}</p>
+          <p className="mt-2 text-caption text-ink-muted">{overview.data.connection.detail}</p>
           {/* `?surface=console` forces the console wherever the app stands, so this works both
               before the first page (console at `/`) and after (console at /synapse-starter).
               Kept rather than /synapse-starter because clones' builder-owned AppShell.test.tsx
               pins this href, and an upgrade may not edit it. */}
           <a
             href="/?surface=console"
-            className="mt-4 inline-flex items-center gap-1 text-body font-medium text-accent hover:underline"
+            className="mt-4 inline-flex items-center gap-1 rounded-tag text-body font-medium text-link hover:text-link-pressed focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             Open the builder console
           </a>

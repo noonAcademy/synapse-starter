@@ -1,7 +1,7 @@
 # AGENTS.md — working in the Synapse starter
 
-> **Kit compatibility: these rules describe kit `2026.11.24.6` or later.** Check this clone's
-> [`TEMPLATE_VERSION`](TEMPLATE_VERSION) file: if it is missing or older than `2026.11.24.6`
+> **Kit compatibility: these rules describe kit `2026.12.09.3` or later.** Check this clone's
+> [`TEMPLATE_VERSION`](TEMPLATE_VERSION) file: if it is missing or older than `2026.12.09.3`
 > (compare numerically, part by part — never as strings), your kit predates these rules — tell
 > the builder a kit upgrade is available and offer to run the **synapse-upgrade** skill
 > (fetching `UPGRADE.md` and `UPGRADES.md` live from the template repo) before other work.
@@ -134,7 +134,7 @@ path in the repo has exactly one owner. The machine-readable contract is
   system (`client/brand/`), the docs (`AGENTS.md`, `README.md`, `INTEGRATE.md`, `replit.md`,
   upgrade files), tooling configs, and these files inside the app surface:
   `client/app/pages/synapse.tsx` and the blocks `client/app/blocks/ViewBlock.tsx` and
-  `client/app/blocks/ChartBlock.tsx` (with its test).
+  `client/app/blocks/ChartBlock.tsx` (with their tests).
   A synapse-owned pattern claims **only files the template actually ships** — a file the
   builder created that happens to match (e.g. a new file under `server/`) is builder-owned.
 - **Builder-owned** — **never touched by an upgrade.** The app surface is released to the
@@ -266,7 +266,7 @@ source of truth is the template's `main`.
 | [`.agents/skills/synapse-chart/SKILL.md`](.agents/skills/synapse-chart/SKILL.md) (**synapse-chart**) | Any chart, graph, trend or visual breakdown — `<ChartBlock>`, choosing the form from the data's shape, the theme's chart palette, and keeping the figures reachable. |
 | [`.agents/skills/synapse-scheduled-job/SKILL.md`](.agents/skills/synapse-scheduled-job/SKILL.md) (**synapse-scheduled-job**) | Anything recurring — "every Monday", "each morning", "alert me when" — a job in `server/jobs/` run by a Replit Scheduled Deployment. |
 | [`.agents/skills/synapse-access-control/SKILL.md`](.agents/skills/synapse-access-control/SKILL.md) (**synapse-access-control**) | **Adding any server route**, a public endpoint or webhook, "only X should see this", managers-only, anything confidential — the access gate (no anonymous API in any mode), `server/public-routes.ts`, the workspace key, and roles by email/domain in `server/access.ts`. |
-| [`.agents/skills/synapse-design-system/SKILL.md`](.agents/skills/synapse-design-system/SKILL.md) (**synapse-design-system**) | Any UI work, "change the colour/font/look", a logo, favicon, dark mode, the language switch — the Noon brand (Ink & Light) as the default tokens and its rules for screens (`brand.md`), `<NoonLogo />`, the favicon, and how an app overrides any token in `theme.css`. |
+| [`.agents/skills/synapse-design-system/SKILL.md`](.agents/skills/synapse-design-system/SKILL.md) (**synapse-design-system**) | Any UI work, "change the colour/font/look", a logo, favicon, dark mode, the language switch — Proven Routes semantic tokens and screen rules (`brand.md`), `<HeaderFacets />`, `<NoonLogo />`, the favicon, and how an app overrides tokens in `theme.css`. |
 | [`.agents/skills/synapse-arabic-rtl/SKILL.md`](.agents/skills/synapse-arabic-rtl/SKILL.md) (**synapse-arabic-rtl**) | Any UI text, Arabic-first or bilingual apps — `useI18n` / `defineStrings`, the default language, logical properties, bidi-safe Latin runs, Arabic number/date formatting, mirrored charts. |
 | [`.agents/skills/synapse-workflow/SKILL.md`](.agents/skills/synapse-workflow/SKILL.md) (**synapse-workflow**) | Any form → workflow feature — "submit a request", "log an incident", "approve", "track status", "let people report/log X" — the three-stores rule, per-app Postgres storage, and the row-first-event-second recipe. |
 | [`.agents/skills/synapse-event-design/SKILL.md`](.agents/skills/synapse-event-design/SKILL.md) (**synapse-event-design**) | Tracking or instrumenting anything — which moments deserve events, `publishEvent` vs `sendEvent`, `declareEvent`, payload and naming rules, verifying delivery. |
@@ -296,7 +296,7 @@ source of truth is the template's `main`.
 | [`server/index.ts`](server/index.ts) | Express server. `buildApp` installs the access gate first, then mounts the workspace-only `/__synapse/*` endpoints (the builder console's data) **only when `REPLIT_DEPLOYMENT` is unset**, and the app's `/api/views*` (data in) and `/api/events` (events out) endpoints in every mode — behind the gate. |
 | [`client/console/`](client/console/) | The workspace-only **Synapse** management console (Home / Get data / Views / Events / Settings tabs). |
 | [`client/app/`](client/app/) | The **shipped app** rendered at `/` for end users. Pages live in `client/app/pages/<name>.tsx` (a registry, like `server/queries/`); views render as blocks via `client/app/blocks/ViewBlock.tsx`. The `/synapse` page there is the starter's frozen scaffolding corner (example views + status). |
-| [`client/brand/`](client/brand/) | **The Noon design system** (synapse-owned): `noon.css` (the Ink & Light default tokens, light + dark, the fonts), `NoonLogo.tsx` (full logo and face-only mark), the vendored IBM Plex Sans Arabic, Quicksand and Tajawal fonts (SIL OFL, licences in `fonts/`), and Noon's illustration cast (`illustrations/`, 38 SVGs). Favicons are drawn from the face colour by `scripts/vite-brand.ts` at build time. |
+| [`client/brand/`](client/brand/) | **The Proven Routes design system** (synapse-owned): `noon.css` (semantic light/dark roles, shapes and shadows), `HeaderFacets.tsx`, `NoonLogo.tsx`, and the vendored IBM Plex Sans Arabic faces. Favicons are drawn from the face colour by `scripts/vite-brand.ts` at build time. |
 | [`client/app/theme.css`](client/app/theme.css) | **The app's tokens** — its logo face colour (`--app-face`) and any override of the Noon defaults or token of its own. Tokens only, no style rules (`npm run check:theme`). |
 | [`client/useView.ts`](client/useView.ts), [`client/sendEvent.ts`](client/sendEvent.ts) | The app's two building blocks: **`useView(name)`** loads a view's rows (data in); **`sendEvent(type, payload)`** reports to Noon (events out). Build any page/feature/game on these two. |
 
@@ -314,22 +314,21 @@ source of truth is the template's `main`.
 
 ## Conventions
 
-- **The app's look starts as Noon's brand, Ink & Light** ([`client/brand/noon.css`](client/brand/noon.css),
-  synapse-owned, kept in sync by kit upgrades): paper and oak surfaces, espresso text,
-  terracotta for weight, deep terracotta titles, one teal accent, Quicksand titles and IBM Plex
-  Sans text (Tajawal and IBM Plex Sans Arabic in Arabic), light and dark, radius, type and
-  spacing. **It is the default, not a lock.** With no ask from the builder, build on brand
-  (the rules for screens are in the skill's `brand.md`); when the builder wants a different
+- **The app's look starts with Proven Routes** ([`client/brand/noon.css`](client/brand/noon.css),
+  synapse-owned, kept in sync by kit upgrades): semantic light/dark surfaces, Noon-green actions,
+  dedicated Next/Terracotta roles, IBM Plex Sans Arabic, intent-specific radii, layered shadows,
+  facets and an accessible categorical palette. **It is the default, not a lock.** With no ask
+  from the builder, use these rules; when the builder wants a different
   look, change it by overriding or adding tokens in [`client/app/theme.css`](client/app/theme.css)
   and record it in SPEC.md. App pages and components consume the semantic utilities the tokens
   generate (`bg-surface`, `bg-card`, `bg-muted`, `text-ink`, `text-ink-muted`, `bg-primary`,
-  `text-primary-ink`, `text-accent`, `font-display`, `rounded-card`, `p-card`, …) and never
+  `text-primary-ink`, `text-link`, `font-display`, `rounded-card`, `p-card`, …) and never
   hardcode colors, radii, fonts, or density, so a token change reaches every page and dark mode.
   The app's name is `APP_NAME` in `client/app/config.ts`; the logo is `<NoonLogo />`
   (`client/brand/NoonLogo.tsx`) with its face colour `--app-face`, and the favicon is generated
   from it at build time. Recipes: **synapse-design-system**.
-  The console (`client/console/`, `client/ui.tsx`) keeps its own fixed styling and is never
-  themed. Every app has a light/dark button and an English/Arabic switch; UI strings go through
+  The console (`client/console/`, `client/ui.tsx`) uses the same system but is pinned by the
+  `.synapse-console` scope, so builder app overrides never recolour it. Every app has a light/dark button and an English/Arabic switch; UI strings go through
   `t()` from `client/brand/i18n.ts` (**synapse-arabic-rtl**), and the default language is the
   `lang` on `<html>` in `client/index.html`.
   **The token convention is enforced, not just stated:** `npm run check:theme` (inside `verify`)

@@ -25,6 +25,336 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 
 ---
 
+## Pending-entry compatibility groups
+
+Read this section before starting the oldest pending recipe. It is current upgrade metadata, not a
+historical entry: under the single-hop law, a copy in an old recipe lands today's file, and that file
+can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group changes
+checkpointing. Entries outside a declared group keep their own verification and commit.
+
+### Proven Routes integrated rollout — `2026.07.16` through `2026.12.09.4`
+
+Activate this group when `2026.12.09.4` is pending and at least one earlier version in this range is
+also pending. Treat every pending entry from the clone's first pending version in this range through
+`2026.12.09.4` as one atomic group. This includes the documented pre-versioning catch-up path.
+
+Why: the `2026.07.16` catch-up copies current `client/console`, UI and request helpers;
+`2026.08.02.5` copies current `ChartBlock`; `2026.11.17`–`.24.2` copy current console screens; and
+recipes from `2026.11.24.3` onward recopy app blocks, brand and theme tooling. Those integrated files
+import Lucide, `AsyncState` and UI paths installed by `2026.12.09.3`. They cannot pass an
+intermediate build before that final recipe. The `2026.11.24.6` Ink & Light visual assertions are
+also intentionally replaced by the later Proven Routes choice and asset retirement.
+
+Before the first grouped recipe, ask once whether the builder wants to adopt Proven Routes or keep
+the shipped app's **branch-point effective theme**, and record the answer. If preserving, save the
+branch-point `client/app/theme.css` when it exists and save `client/brand/noon.css` only when that
+path exists. Use `git cat-file -e <branch-point>:<path>` as the guard before `git show`; an older
+clone without `noon.css` is valid. Keep an existing `.synapse-theme-old.css.local` or
+`.synapse-noon-old.css.local` from a retry instead of replacing it. These saves protect the
+builder's face colour, custom tokens, `@font-face` declarations and effective palette before any
+current-main copy lands.
+
+Apply the grouped recipes oldest → newest, with only these replacements:
+
+1. In the `2026.07.16` broad copy, copy the current `UPGRADE.md` and `UPGRADES.md` but leave the
+   branch-point `TEMPLATE_VERSION` in place until the atomic group succeeds. A missing version stays
+   missing until then. Every other catch-up copy, restore and guided edit still runs.
+2. Do not invent an intermediate chart palette in the `2026.08.02.5` shared `theme.css` edit.
+   Branch-point custom chart tokens are already in the saved effective theme; missing chart roles
+   come from current `noon.css` during the final `2026.12.09` reconciliation.
+3. Defer the `2026.11.24.3` shared `theme.css` reset. The `2026.12.09` recipe performs the final
+   reconciliation: adopting Proven Routes may remove the old template-preset roles with the
+   builder's approval, while preserving restores the branch-point effective theme beneath the new
+   import. All Synapse-owned copies and every other guided edit still run in their original order.
+4. For `2026.11.24.6`, do not ask a second Ink & Light question and do not perform its shared
+   `theme.css` migration. Its Synapse-owned copy remains an idempotent current-main copy. The final
+   choice and saved branch-point files are handled by `2026.12.09`.
+5. Do not verify, change `TEMPLATE_VERSION`, or commit between grouped recipes. After
+   `2026.12.09.4` is applied, run the pending entries' non-version Verify checks oldest → newest.
+   The only superseded artifact assertions are:
+   - Defer every intermediate exact `TEMPLATE_VERSION` value (`2026.07.16`, `2026.11.17`,
+     `2026.11.23`, `2026.11.24`, or any grouped entry); none is checked or replaced while the
+     branch-point value is intentionally still present.
+   - `2026.08.02.4`–`.6`: replace exact counts based on the former
+     `"A newer version of this skill may exist"` header with current `npm run check:urls` plus the
+     live-header checks in `2026.12.09.4`. The visual-check removal and `npm run visual` behavior
+     remain required.
+   - Defer every grouped `npm run check:release` until the final version is set in step 6.
+   - `2026.11.24.3`: replace "theme.css sets only `--app-face`", the `--color-primary: #ff0000`
+     rejection test, and the unconditional Noon-colours/IBM-font browser assertion with the current
+     `npm run check:theme` contract and the conditional `2026.12.09` theme checks.
+   - `2026.11.24.6`: do not require Ink & Light terracotta/paper, Quicksand/Tajawal titles, no card
+     shadow, or 38 illustrations. Proven Routes and `2026.12.09.2` replace those outcomes. Its
+     language, theme-override and token-safety checks still apply.
+   - `2026.12.09` and `.2`: use their documented adopt/preserve and retained-asset branches; do not
+     require base green, IBM display type, app-header facets, or an IBM-only font directory on a
+     preserve path that intentionally keeps the corresponding builder choice. Console facets stay
+     required.
+6. Every other functional, security, data, install, boot and ownership check remains required after
+   the group is assembled. Repeated identical current commands such as `npm run verify` may run once
+   and be cited for each entry. When those checks are green, set `TEMPLATE_VERSION` to
+   `2026.12.09.4`, verify that exact value, and run `npm run check:release`. Only then make one
+   `kit upgrade: 2026.12.09.4` commit whose report lists every grouped entry.
+
+---
+
+## 2026.12.09.4 — make the integrated visual upgrade safe for old clones
+
+### What changed
+
+The upgrade guide now groups the interdependent visual releases before it verifies them, recognizes
+the obsolete Ink & Light checks, and preserves the effective theme of a branch point that predates
+`client/brand/noon.css`. The design skill fetches both live companion files and teaches readable
+hint text plus a contrast-safe custom-primary example.
+
+### Why a clone should care
+
+A clone can move directly from any supported vintage to the integrated Proven Routes release
+without stopping on a deliberately temporary compile state, being forced through a retired palette,
+or losing its chosen face, legacy font/accent mapping or referenced assets when it preserves its
+look.
+
+### Recipe
+
+1. If the compatibility group above is active, follow it instead of creating an intermediate
+   checkpoint for this entry.
+2. Copy these Synapse-owned documentation paths from current template `main` when they differ:
+
+   ```text
+   UPGRADE.md
+   UPGRADES.md
+   .agents/skills/synapse-design-system/SKILL.md
+   .agents/skills/synapse-design-system/brand.md
+   ```
+
+   There is no shared or builder-owned file edit in this entry.
+
+### Verify
+
+- `npm run verify` and `npm run build` pass. After the loop sets `TEMPLATE_VERSION` to
+  `2026.12.09.4`, its exact-value check and `npm run check:release` pass before the commit.
+- The design skill's live instructions name both `SKILL.md` and `brand.md`; readable hints use
+  `text-ink-muted`, while `text-ink-faint` is reserved for disabled or decorative text.
+- For this clone's branch point and recorded adopt/preserve choice, the group reaches the final
+  checks without an intermediate build. On preserve, the branch-point face, custom theme/font
+  declarations and every still-referenced legacy asset remain.
+- Maintainer release QA (not a clone-upgrade step) walks the full four-case matrix: branch points
+  with and without `client/brand/noon.css`, each on adopt and preserve.
+
+## 2026.12.09.3 — Proven Routes builder console and retryable data states
+
+### What changed
+
+The workspace console now uses the same semantic Proven Routes roles, shapes, facets and functional
+Lucide icons as the shipped starter. Its header and horizontally scrolling navigation stay within a
+320px viewport, and verify details open above the navigation without clipping or escaping the page
+gutters. Loading branches use skeletons, API errors offer Retry without reloading the page, and the
+shipped `ViewBlock` and `ChartBlock` use the same retry contract. The console pins both raw
+`--noon-*` inputs and generated `--color-*` / `--shadow-*` outputs, so app token overrides cannot
+leak into the builder surface.
+
+### Why a clone should care
+
+The builder no longer sees the retired console palette or passive error text, and a transient read
+failure is recoverable in place. This updates only existing network-state rendering and console
+presentation: routes, reads, events, access gates, app/console switching and builder-owned pages are
+unchanged.
+
+### Recipe
+
+1. Ensure the shared package dependency without replacing other package fields. If
+   `lucide-react` is absent or its installed range does not include `1.89.0`, run:
+
+   ```bash
+   npm install lucide-react@^1.89.0
+   ```
+
+   Keep a compatible newer range already selected by the builder. Let npm regenerate the lockfile;
+   never copy `package.json` or `package-lock.json` from the template.
+2. Copy these Synapse-owned paths from current template `main` when they differ:
+
+   ```text
+   client/RowsTable.tsx
+   client/ui.tsx
+   client/ui.test.tsx
+   client/useJson.ts
+   client/useJson.test.tsx
+   .synapse/ownership.json
+   client/brand/AsyncState.tsx
+   client/brand/HeaderFacets.tsx
+   client/brand/HeaderFacets.test.tsx
+   client/brand/noon.css
+   client/brand/strings.ts
+   client/brand/Toggles.tsx
+   client/app/blocks/ViewBlock.tsx
+   client/app/blocks/ViewBlock.test.tsx
+   client/app/blocks/ChartBlock.tsx
+   client/app/blocks/ChartBlock.test.tsx
+   client/app/pages/synapse.tsx
+   client/console/ConsoleApp.tsx
+   client/console/ConsoleApp.test.tsx
+   client/console/EventsTab.tsx
+   client/console/GetDataTab.tsx
+   client/console/HomeTab.tsx
+   client/console/HomeTab.test.tsx
+   client/console/SettingsTab.tsx
+   client/console/SettingsTab.test.tsx
+   client/console/VerifyChip.tsx
+   client/console/VerifyChip.test.tsx
+   client/console/ViewsTab.tsx
+   client/console/WorkspaceLock.tsx
+   scripts/brand-tokens.test.ts
+   AGENTS.md
+   ```
+
+   Other console tests and `client/console/useVerify.ts` are already compatible and need no
+   overwrite. `client/useView.ts` inherits Retry through `useJson` and needs no source change.
+3. Do not edit builder-owned pages or their state handling. The copied Synapse-owned app blocks
+   import the copied `client/brand/AsyncState.tsx`; a builder's custom components may adopt it
+   separately only with normal builder approval.
+
+### Verify
+
+- `npm run verify`, `npm run build` and `npm run check:release` pass.
+- At 320px, the console header, tabs and every page stay inside the viewport; verify details remain
+  between the header gutters above the nav, and wide SQL/tables scroll inside their own containers.
+- Override both `--noon-primary` and `--color-primary` at app scope: the shipped app follows the
+  override, while computed console primary, surface, Next, facet and shadow roles remain the base.
+- Force one console request and one shipped view request to fail, then confirm Retry repeats the
+  request and reaches the ready state without a page reload.
+
+## 2026.12.09.2 — retire the old illustration and display-font pack
+
+### What changed
+
+Fresh clones no longer carry the unused 38-file character/doodle illustration cast or the
+Quicksand and Tajawal display fonts. Proven Routes uses IBM Plex Sans Arabic throughout, and the
+template had no runtime import of the retired artwork. The obsolete Biome exclusion is gone.
+
+### Why a clone should care
+
+The old optional asset library was a second visual language after the design-system replacement.
+Removing it keeps new work on Proven Routes and reduces unused template weight. A clone that
+already chose one of those assets is protected by the guarded recipe below.
+
+### Recipe
+
+1. Search before deleting:
+
+   ```bash
+   rg -n 'brand/illustrations|Quicksand|Tajawal' client/app client/app/theme.css
+   ```
+
+2. If the search has no matches, delete the files under `client/brand/illustrations/` and the
+   four retired font files `Quicksand-Bold.woff2`, `Tajawal-Bold.woff2`,
+   `OFL-Quicksand.txt`, and `OFL-Tajawal.txt`. Skip a path already absent.
+3. If the search finds a builder-owned asset import or an `@font-face` / font-family override in
+   `theme.css`, do not delete the referenced SVG, WOFF2 or licence and do not rewrite that builder
+   file. Keep only the required legacy file(s), list them in the upgrade report, and offer a
+   separate builder-approved migration.
+4. Copy Synapse-owned `biome.json` from current template `main` when it still excludes
+   `client/brand/illustrations`.
+
+### Verify
+
+- `npm run verify` and `npm run build` pass.
+- On a fresh clone or an adopt path with no retained legacy reference,
+  `rg -n 'brand/illustrations|Quicksand|Tajawal' client/app .agents AGENTS.md biome.json` has no
+  active hit and `client/brand/fonts/` contains only IBM Plex Sans Arabic faces and their OFL
+  licence (historical `UPGRADES.md` entries are expected).
+- On a preserve path, every retained illustration/font is still referenced by builder-owned app or
+  theme code, its required WOFF2/licence remains, and the upgrade report names it. No unreferenced
+  retired asset remains.
+
+## 2026.12.09 — Proven Routes design foundation
+
+### What changed
+
+Synapse now starts from the shared Proven Routes system used by Noon's student and teacher
+experiences: semantic light/dark roles, Noon-green primary actions, dedicated Next/Terracotta
+roles, IBM Plex Sans Arabic throughout, intent-specific radii, layered shadows, header facets and
+an accessible categorical chart palette. The previous display-font and shadowless conventions
+are no longer active. Source values are pinned to `noon2-frontend`
+`7eb0e0af14f66563d34900b558cb68d134c89fe5`.
+
+The design skill and screen guide teach the new system, including Lucide for functional UI only.
+The console gets an isolation scope which rebinds both the input (`--noon-*`) and public
+(`--color-*` / `--shadow-*`) variables, so an app override cannot recolour the builder console.
+
+### Why a clone should care
+
+Fresh apps use the current Noon visual language. An existing clone may adopt it without rewriting
+builder pages because the stable semantic utilities remain, or preserve its current app palette
+in `theme.css`. The Synapse-owned `/synapse` scaffolding and chart block update safely; changes to
+the builder-owned shell, login and home examples require the builder's approval.
+
+### Recipe
+
+1. Use the adopt/preserve answer already recorded by the compatibility group; only ask the builder
+   when that group is not active. If preserving, use the commit where the upgrade branch started —
+   never the already modified working tree. Save its `client/app/theme.css` as
+   `.synapse-theme-old.css.local` when the path exists, and save `client/brand/noon.css` as
+   `.synapse-noon-old.css.local` only when that path exists. Guard each read with
+   `git cat-file -e <branch-point>:<path>` before `git show`; a branch point older than
+   `2026.11.24.3` correctly has no `noon.css`, and its saved `theme.css` is the effective-theme
+   source. Skip any `.local` save that already exists from a retry.
+2. Copy these Synapse-owned paths from current template `main` when they differ:
+
+   ```bash
+   for f in client/brand/noon.css client/brand/HeaderFacets.tsx \
+     client/brand/HeaderFacets.test.tsx \
+     client/app/blocks/ChartBlock.tsx client/app/blocks/ChartBlock.test.tsx \
+     client/app/pages/synapse.tsx scripts/brand-icons.ts scripts/brand-icons.test.ts \
+     scripts/brand-tokens.test.ts scripts/check-theme-tokens.ts \
+     scripts/check-theme-tokens.test.ts .agents/skills/synapse-design-system/SKILL.md \
+     .agents/skills/synapse-design-system/brand.md .agents/skills/synapse-plan-first/SKILL.md \
+     .agents/skills/synapse-arabic-rtl/SKILL.md .agents/skills/synapse-add-page/SKILL.md \
+     .agents/skills/synapse-chart/SKILL.md client/brand/Toggles.tsx AGENTS.md; do
+     cp "<template>/$f" "$f"
+   done
+   ```
+
+3. Guided edit for shared `client/app/theme.css`; keep the brand import first and preserve builder
+   additions. In both branches, leave a builder-chosen `--app-face` unchanged. It continues to
+   generate the favicon; an absent or invalid value falls back to the new green.
+   - **Adopt Proven Routes:** with the builder's approval, remove only the previous template's
+     standard palette/type/shape overrides so the new semantic defaults take effect. Keep
+     app-specific custom tokens and font declarations unless the builder also chose to replace
+     them. Set `--app-face` to `#5fd3a8` only when it still has an old template default.
+   - **Preserve the branch-point look, with a saved `noon.css`:** restore its palette declarations
+     under the import in the same light, explicit-dark and system-dark selectors, including
+     `--noon-accent`, `--noon-on-accent`, card shadow and the builder's face. Restore its required
+     display `@font-face` blocks and `@theme` font/shape mappings too; when moving a font face from
+     `client/brand/noon.css` to `client/app/theme.css`, rewrite `./fonts/...` URLs to
+     `../brand/fonts/...`. The later asset-retirement recipe must retain those referenced WOFF2 and
+     licence files.
+   - **Preserve a branch point with no `noon.css`:** merge the saved theme's token and allowed
+     at-rule declarations beneath the new brand import, keeping their selectors and rewriting no
+     builder asset path. Do not duplicate its old import or copy a style rule. This preserves its
+     direct `--color-*`, font, shape, density, custom-token and face choices while new unoverridden
+     roles come from Proven Routes.
+4. Builder-owned fresh-template examples are optional app work, never an upgrade overwrite. With
+   approval, follow current template versions of `client/app/AppShell.tsx`,
+   `client/app/LoginScreen.tsx`, `client/app/ui.tsx` and
+   `client/app/pages/home.tsx` to adopt the facets, intent-specific shapes and new roles. Do not
+   edit a clone's existing `SPEC.md`; record the chosen look there only as normal builder work.
+5. Delete the two `.local` saves only after the chosen app look passes `npm run check:theme`.
+
+### Verify
+
+- `npm run verify` and `npm run build` pass.
+- On the adopt path, in light and dark `--color-primary` is Noon green, Next uses its own
+  tint/mark/text roles, and `font-display` resolves to IBM Plex Sans Arabic. On the preserve path,
+  the branch-point effective primary, accent/on-accent pair, display family, shape and face resolve
+  unchanged in both modes, while every role the old theme did not override (including Next) still
+  resolves from the new base.
+- Override both `--noon-primary` and `--color-primary` in `theme.css`; the shipped app follows the
+  override, while computed styles inside `.synapse-console` remain the base green.
+- App pages still switch English/Arabic and light/dark, and charts keep labels/tables. Inspect app
+  header facets only if the builder approved the optional shell change; when present, they mirror
+  in RTL without pointer or accessibility focus. Console facets remain required regardless of that
+  optional app choice.
+
 ## 2026.11.24.6 — Noon's Ink & Light brand as the default look, and freedom to change it
 
 ### What changed

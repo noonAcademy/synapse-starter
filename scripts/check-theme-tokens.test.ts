@@ -99,7 +99,7 @@ describe('the shipped app', () => {
 });
 
 describe('checkThemeFile', () => {
-  const ok = '@import "../brand/noon.css";\n:root {\n  --app-face: #64d8ae;\n}\n';
+  const ok = '@import "../brand/noon.css";\n:root {\n  --app-face: #5fd3a8;\n}\n';
 
   it("accepts the template's own theme.css", () => {
     expect(checkThemeFile(readFileSync('client/app/theme.css', 'utf8'))).toEqual([]);
@@ -116,13 +116,13 @@ describe('checkThemeFile', () => {
 
   it('fails an @import that comes after a rule (CSS would ignore it)', () => {
     const [violation] = checkThemeFile(
-      ':root { --app-face: #64d8ae; }\n@import "../brand/noon.css";',
+      ':root { --app-face: #5fd3a8; }\n@import "../brand/noon.css";',
     );
     expect(violation?.reason).toMatch(/must come first/);
   });
 
   it('fails when the brand import is missing', () => {
-    expect(checkThemeFile(':root { --app-face: #64d8ae; }')[0]?.reason).toMatch(/must import/);
+    expect(checkThemeFile(':root { --app-face: #5fd3a8; }')[0]?.reason).toMatch(/must import/);
   });
 
   it('accepts any token override or new token: the Noon look is a default, not a lock', () => {

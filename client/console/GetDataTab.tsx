@@ -1,5 +1,16 @@
 import { type ReactNode, useMemo, useState } from 'react';
-import { Button, Card, CopyBox, Disclosure, EmptyState, Pill, SectionHeading } from '../ui';
+import {
+  Button,
+  Card,
+  CopyBox,
+  Disclosure,
+  EmptyState,
+  ErrorState,
+  INPUT_CLASS,
+  Pill,
+  SectionHeading,
+  Skeleton,
+} from '../ui';
 import { type LoadState, useJson } from '../useJson';
 import { openGatedText } from '../workspaceKey';
 import type { TabId } from './ConsoleApp';
@@ -144,7 +155,7 @@ function RegistryFreshness({ registry }: { registry: LoadState<RegistryStatus> }
   const label = buildFreshnessLabel(registry.data);
   if (!label) return null;
   return (
-    <p className="mb-3 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+    <p className="mb-3 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
       <Pill tone={registry.data.source === 'live' ? 'good' : 'neutral'}>
         {registry.data.source === 'live' ? 'live' : 'snapshot'}
       </Pill>
@@ -153,7 +164,7 @@ function RegistryFreshness({ registry }: { registry: LoadState<RegistryStatus> }
       <button
         type="button"
         onClick={() => void openGatedText('/__synapse/registry')}
-        className="font-medium text-indigo-600 hover:text-indigo-800"
+        className="rounded-tag font-medium text-link hover:text-link-pressed focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         view raw registry →
       </button>
@@ -180,14 +191,14 @@ function Composer({
       </SectionHeading>
 
       {secretsMissing && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <p className="rounded-tile border border-warning/30 bg-warning-surface px-3 py-2 text-xs text-warning-ink">
           You can set this up now — your page will show data once you add your Noon keys in Replit's
           Secrets.
         </p>
       )}
 
       <div>
-        <label htmlFor="composer-want" className="text-sm font-medium text-slate-700">
+        <label htmlFor="composer-want" className="text-sm font-medium text-ink">
           What data do you want to see?
         </label>
         <textarea
@@ -196,7 +207,7 @@ function Composer({
           onChange={(e) => setWant(e.target.value)}
           rows={3}
           placeholder="e.g. how many students attended live sessions last week"
-          className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+          className={`mt-1.5 w-full ${INPUT_CLASS}`}
         />
       </div>
 
@@ -217,15 +228,15 @@ function RequestResult({
   onNavigate: (tab: TabId) => void;
 }) {
   return (
-    <Card className="border-indigo-200 bg-indigo-50/50">
-      <h3 className="text-sm font-semibold text-indigo-900">
+    <Card className="border-next-mark/30 bg-next-surface">
+      <h3 className="text-sm font-semibold text-next-ink">
         Your request — paste it to the Replit agent
       </h3>
       <div className="mt-2">
         <CopyBox text={request} wrap />
       </div>
 
-      <ol className="mt-4 space-y-2 text-sm text-slate-700">
+      <ol className="mt-4 space-y-2 text-sm text-next-ink">
         <Step n={1}>Copy the request above.</Step>
         <Step n={2}>
           Paste it into the Agent chat in Replit — the panel where you typed to build this app.
@@ -239,7 +250,7 @@ function RequestResult({
       <button
         type="button"
         onClick={() => onNavigate('views')}
-        className="mt-3 text-sm font-medium text-indigo-700 hover:text-indigo-900"
+        className="mt-3 rounded-tag text-sm font-medium text-next-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         Go to Your views →
       </button>
@@ -250,7 +261,7 @@ function RequestResult({
 function Step({ n, children }: { n: number; children: ReactNode }) {
   return (
     <li className="flex gap-2.5">
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-medium text-white">
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-next-mark bg-next-surface text-xs font-medium text-next-ink">
         {n}
       </span>
       <span className="leading-relaxed">{children}</span>
@@ -264,10 +275,15 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 
 function DataBrowser({ tables }: { tables: LoadState<TableProjection[]> }) {
   if (tables.status === 'loading') {
-    return <p className="text-sm text-slate-500">Loading the data registry…</p>;
+    return <Skeleton label="Loading the data registry" />;
   }
   if (tables.status === 'error') {
-    return <p className="text-sm text-rose-600">Couldn't load the registry: {tables.message}</p>;
+    return (
+      <ErrorState
+        message={`Couldn't load the registry: ${tables.message}`}
+        onRetry={tables.retry}
+      />
+    );
   }
   return <DataBrowserList tables={tables.data} />;
 }
@@ -281,7 +297,7 @@ function DataBrowserList({ tables }: { tables: TableProjection[] }) {
 
   return (
     <div>
-      <p className="mb-3 text-sm text-slate-500">
+      <p className="mb-3 text-sm text-ink-muted">
         Every set of Noon data your app can pull from ({tables.length} in total). Browsing is
         optional — the agent finds the right one for you from your description above.
       </p>
@@ -292,27 +308,27 @@ function DataBrowserList({ tables }: { tables: TableProjection[] }) {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search data and fields…"
         aria-label="Search data"
-        className="mb-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+        className={`mb-4 w-full ${INPUT_CLASS}`}
       />
 
       {filtered.length === 0 ? (
         <EmptyState>No data matches “{query}”.</EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
-          <ul className="min-w-0 max-h-64 overflow-y-auto rounded-lg border border-slate-200 md:max-h-[28rem]">
+          <ul className="min-w-0 max-h-64 overflow-y-auto rounded-tile border border-line bg-card md:max-h-[28rem]">
             {filtered.map((t) => (
               <li key={t.key}>
                 <button
                   type="button"
                   onClick={() => setSelectedKey(t.key)}
-                  className={`block w-full border-b border-slate-100 px-3 py-2 text-left text-sm last:border-b-0 ${
+                  className={`block w-full border-b border-line px-3 py-2 text-left text-sm last:border-b-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ink ${
                     selected?.key === t.key
-                      ? 'bg-slate-100 font-medium text-slate-900'
-                      : 'text-slate-700 hover:bg-slate-50'
+                      ? 'bg-primary/15 font-medium text-ink'
+                      : 'text-ink-muted hover:bg-muted'
                   }`}
                 >
                   <span className="block truncate">{t.table}</span>
-                  <span className="block truncate text-xs text-slate-400">{t.description}</span>
+                  <span className="block truncate text-xs text-ink-muted">{t.description}</span>
                 </button>
               </li>
             ))}
@@ -333,9 +349,9 @@ const ACCESS_LABEL: Record<string, string> = {
 
 function TableDetail({ table }: { table: TableProjection }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <Card className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-900">{table.table}</h3>
+        <h3 className="text-sm font-semibold text-ink">{table.table}</h3>
         <Pill
           tone="neutral"
           title="Informational only — reads run app-wide. This reflects the registry's documented sensitivity, not an enforced limit."
@@ -343,50 +359,50 @@ function TableDetail({ table }: { table: TableProjection }) {
           {ACCESS_LABEL[table.accessLevel] ?? table.accessLevel}
         </Pill>
       </div>
-      <p className="mt-1 text-sm text-slate-600">{table.description}</p>
+      <p className="mt-1 text-sm text-ink-muted">{table.description}</p>
 
       <UseInAppPanel table={table} />
 
       <div className="mt-4">
         <Disclosure summary="Peek inside this data">
-          <dl className="grid grid-cols-1 gap-1 text-xs text-slate-500 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-1 text-xs text-ink-muted sm:grid-cols-2">
             <div>
-              <dt className="inline font-medium text-slate-600">What each row is: </dt>
+              <dt className="inline font-medium text-ink">What each row is: </dt>
               <dd className="inline">{table.grain}</dd>
             </div>
             <div>
-              <dt className="inline font-medium text-slate-600">Updated: </dt>
+              <dt className="inline font-medium text-ink">Updated: </dt>
               <dd className="inline">{table.refreshCadence}</dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="inline font-medium text-slate-600">Full name: </dt>
+              <dt className="inline font-medium text-ink">Full name: </dt>
               <dd className="inline font-mono">
                 {table.database}.{table.table}
               </dd>
             </div>
           </dl>
 
-          <h4 className="mt-4 text-xs font-medium text-slate-500">
+          <h4 className="mt-4 text-xs font-medium text-ink-muted">
             Fields ({table.columns.length})
           </h4>
           {/* Stacked (not a wide table) so descriptions always wrap into view — no
               horizontal scroll, and it reads cleanly on a phone. */}
-          <ul className="mt-2 max-h-72 min-w-0 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-100">
+          <ul className="mt-2 max-h-72 min-w-0 divide-y divide-line overflow-y-auto rounded-tile border border-line">
             {table.columns.map((col) => (
               <li key={col.name} className="px-3 py-2">
                 <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-mono text-xs text-slate-800">{col.name}</span>
-                  <span className="font-mono text-[11px] text-slate-400">{col.type}</span>
+                  <span className="font-mono text-xs text-ink">{col.name}</span>
+                  <span className="font-mono text-[11px] text-ink-muted">{col.type}</span>
                 </div>
                 {col.description && (
-                  <p className="mt-0.5 break-words text-xs text-slate-600">{col.description}</p>
+                  <p className="mt-0.5 break-words text-xs text-ink-muted">{col.description}</p>
                 )}
                 {col.enumValues && col.enumValues.length > 0 && (
                   <div className="mt-1 flex flex-wrap gap-1">
                     {col.enumValues.map((v) => (
                       <span
                         key={v}
-                        className="break-words rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
+                        className="break-words rounded-tag bg-muted px-1.5 py-0.5 font-mono text-[11px] text-ink-muted"
                       >
                         {v}
                       </span>
@@ -399,7 +415,7 @@ function TableDetail({ table }: { table: TableProjection }) {
 
           {table.exampleQueries.length > 0 && (
             <>
-              <h4 className="mt-4 text-xs font-medium text-slate-500">Example queries</h4>
+              <h4 className="mt-4 text-xs font-medium text-ink-muted">Example queries</h4>
               <div className="mt-2 space-y-2">
                 {table.exampleQueries.map((sql) => (
                   <CopyBox key={sql} text={sql} />
@@ -409,7 +425,7 @@ function TableDetail({ table }: { table: TableProjection }) {
           )}
         </Disclosure>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -426,11 +442,11 @@ function UseInAppPanel({ table }: { table: TableProjection }) {
       </Button>
 
       {open && (
-        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-          <label htmlFor="use-in-app-want" className="text-xs font-medium text-slate-700">
+        <div className="mt-3 rounded-tile border border-line bg-muted p-3">
+          <label htmlFor="use-in-app-want" className="text-xs font-medium text-ink">
             What do you want from this data?
           </label>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-ink-muted">
             Describe it in plain English. We'll write a request — scoped to this data — for the
             Replit agent.
           </p>
@@ -440,12 +456,12 @@ function UseInAppPanel({ table }: { table: TableProjection }) {
             onChange={(e) => setWant(e.target.value)}
             rows={3}
             placeholder="e.g. total time each student spent in live sessions"
-            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+            className={`mt-2 w-full ${INPUT_CLASS}`}
           />
 
           {trimmed && (
             <>
-              <p className="mt-3 text-xs font-medium text-slate-700">
+              <p className="mt-3 text-xs font-medium text-ink">
                 Paste this to the Replit agent (chat):
               </p>
               <div className="mt-1">

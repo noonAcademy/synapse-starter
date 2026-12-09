@@ -1,4 +1,13 @@
+import {
+  CalendarClock,
+  Database,
+  ExternalLink,
+  Home,
+  Settings,
+  TableProperties,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { HeaderFacets } from '../brand/HeaderFacets';
 import { pinDocument } from '../brand/preferences';
 import { previewHref } from '../workspaceKey';
 import { EventsTab } from './EventsTab';
@@ -13,11 +22,11 @@ import { ViewsTab } from './ViewsTab';
 // getting data, and inspecting views + events. Hidden in a published deployment (see main.tsx /
 // useSynapseMode). The app the builder is shipping lives under client/app/.
 const TABS = [
-  { id: 'home', label: 'Home' },
-  { id: 'get-data', label: 'Get data' },
-  { id: 'views', label: 'Views' },
-  { id: 'events', label: 'Events' },
-  { id: 'settings', label: 'Settings' },
+  { id: 'home', label: 'Home', icon: Home },
+  { id: 'get-data', label: 'Get data', icon: Database },
+  { id: 'views', label: 'Views', icon: TableProperties },
+  { id: 'events', label: 'Events', icon: CalendarClock },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ] as const;
 export type TabId = (typeof TABS)[number]['id'];
 
@@ -45,15 +54,16 @@ export function ConsoleApp() {
     <div
       dir="ltr"
       lang="en"
-      className="min-h-screen bg-slate-50 text-slate-900 [color-scheme:light]"
+      className="synapse-console min-h-screen overflow-x-hidden bg-surface font-app text-ink [color-scheme:light]"
     >
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-start justify-between gap-4 px-4 py-4 sm:px-6">
-          <div>
+      <header className="relative z-20 border-b border-line bg-card">
+        <HeaderFacets direction="ltr" />
+        <div className="relative z-10 mx-auto flex max-w-6xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+          <div className="min-w-0">
             <h1 className="text-lg font-semibold">Synapse</h1>
-            <p className="text-sm text-slate-500">Manage your app's connection to Noon data</p>
+            <p className="text-sm text-ink-muted">Manage your app's connection to Noon data</p>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
             {/* The way out to the builder's OWN app. Until their first page exists the workspace
                 serves this console at `/`, so without this link the app being built would be
                 unreachable until it is deployed. After that `/` is the app and the console lives
@@ -65,9 +75,9 @@ export function ConsoleApp() {
               target="_blank"
               rel="noreferrer"
               title="Opens your app (not the console) in a new tab, exactly as a deployment serves it — minus the Sign in with Noon gate, which only a deployment mounts."
-              className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
+              className="inline-flex h-10 max-w-full shrink-0 items-center gap-2 rounded-button border border-line bg-card px-3 text-sm font-medium text-ink-muted shadow-raised transition-colors hover:border-primary hover:text-primary-ink focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              Preview your app <span aria-hidden>↗</span>
+              Preview your app <ExternalLink className="size-4" aria-hidden="true" />
             </a>
             {/* Lives in the header so verify state stays visible from every tab. */}
             <VerifyChip state={verify.state} onRerun={verify.run} />
@@ -77,7 +87,7 @@ export function ConsoleApp() {
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <nav
-          className="flex gap-1 overflow-x-auto border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 gap-1 overflow-x-auto border-b border-line py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-label="Console sections"
         >
           {TABS.map((tab) => (
@@ -86,12 +96,13 @@ export function ConsoleApp() {
               type="button"
               onClick={() => setActive(tab.id)}
               aria-current={active === tab.id ? 'page' : undefined}
-              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+              className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-button px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink ${
                 active === tab.id
-                  ? 'border-indigo-600 text-indigo-700'
-                  : 'border-transparent text-slate-500 hover:text-slate-700'
+                  ? 'bg-muted text-primary-ink shadow-raised'
+                  : 'text-ink-muted hover:bg-card hover:text-ink'
               }`}
             >
+              <tab.icon className="size-4" aria-hidden="true" />
               {tab.label}
             </button>
           ))}

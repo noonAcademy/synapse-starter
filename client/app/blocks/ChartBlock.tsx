@@ -16,6 +16,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { AppErrorState, AppSkeleton } from '../../brand/AsyncState';
 import { localeOf, useI18n } from '../../brand/i18n';
 import { useView, type ViewData } from '../../useView';
 import { AppCard, AppEmptyState, DataTable } from '../ui';
@@ -50,7 +51,7 @@ const SERIES_TOKENS = [
 // back to when getComputedStyle has nothing yet. Each line carries `theme-tokens-ignore` so
 // scripts/check-theme-tokens.ts allows it and the exception stays visible in review. Do NOT copy
 // this pattern into a page: pages use token utilities.
-const FALLBACK_SERIES = ['#b75c38', '#3a2318', '#647067', '#c08055', '#6b6152', '#848f86']; // theme-tokens-ignore
+const FALLBACK_SERIES = ['#2d6ac1', '#a54f10', '#96486f', '#6d58bb', '#60722d', '#17754e']; // theme-tokens-ignore
 
 interface Palette {
   series: string[];
@@ -62,10 +63,10 @@ interface Palette {
 
 const FALLBACK_PALETTE: Palette = {
   series: FALLBACK_SERIES,
-  ink: '#3a2318', // theme-tokens-ignore
-  inkMuted: '#6b6152', // theme-tokens-ignore
-  line: '#e4d9c7', // theme-tokens-ignore
-  card: '#fdfbf6', // theme-tokens-ignore
+  ink: '#26282e', // theme-tokens-ignore
+  inkMuted: 'rgba(38,40,46,0.66)', // theme-tokens-ignore
+  line: 'rgba(38,40,46,0.18)', // theme-tokens-ignore
+  card: '#ffffff', // theme-tokens-ignore
 };
 
 // Recharts needs real color VALUES (it writes them into SVG fill/stroke), not Tailwind classes.
@@ -167,9 +168,17 @@ export function ChartBlock(props: ChartBlockProps) {
 
   return (
     <AppCard>
-      {state.status === 'loading' && <p className="text-body text-ink-muted">{t('loading')}</p>}
-      {state.status === 'error' && <AppEmptyState>{t('chartUnavailable')}</AppEmptyState>}
-      {state.status === 'ready' && <ChartBlockBody view={state.data} {...props} />}
+      {state.status === 'loading' && <AppSkeleton label={t('loading')} />}
+      {state.status === 'error' && (
+        <AppErrorState
+          message={t('chartUnavailable')}
+          retryLabel={t('retry')}
+          onRetry={state.retry}
+        />
+      )}
+      {state.status === 'ready' && (
+        <ChartBlockBody view={state.data} onRetry={state.retry} {...props} />
+      )}
     </AppCard>
   );
 }
@@ -182,7 +191,8 @@ function ChartBlockBody({
   title,
   height = 280,
   showTable = true,
-}: ChartBlockProps & { view: ViewData }) {
+  onRetry,
+}: ChartBlockProps & { view: ViewData; onRetry: () => void }) {
   const palette = usePalette();
   // Subscribing re-renders the chart when the language (and so the direction) changes.
   const { t, lang } = useI18n();
@@ -212,7 +222,7 @@ function ChartBlockBody({
   if (view.error !== null) {
     return (
       <ChartFrame view={view} title={title}>
-        <AppEmptyState>{t('chartLoadFailed')}</AppEmptyState>
+        <AppErrorState message={t('chartLoadFailed')} retryLabel={t('retry')} onRetry={onRetry} />
       </ChartFrame>
     );
   }
@@ -353,7 +363,7 @@ function ChartBlockBody({
 
       {showTable && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-caption text-ink-muted">
+          <summary className="cursor-pointer rounded-tag text-caption text-ink-muted focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink">
             {t('showNumbers')}
           </summary>
           <div className="mt-2">
@@ -382,7 +392,7 @@ function ChartFrame({
       <h3 className="text-body font-semibold text-ink">{title ?? view.title}</h3>
       <p className="text-body text-ink-muted">{view.description}</p>
       {view.configured && view.dataAsOf !== null && (
-        <p className="mt-1 text-caption text-ink-faint">
+        <p className="mt-1 text-caption text-ink-muted">
           {t('updated', { time: formatRelative(view.dataAsOf) })}
         </p>
       )}

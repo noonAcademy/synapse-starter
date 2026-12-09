@@ -1,16 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 // Small shared loader for the workspace JSON endpoints. Tabs render off one of three
 // states, so the loading / error / empty branches stay consistent across the console.
-export type LoadState<T> =
+type LoadSnapshot<T> =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; data: T };
 
+export type LoadState<T> = LoadSnapshot<T> & { retry: () => void };
+
 export function useJson<T>(url: string): LoadState<T> {
-  const [state, setState] = useState<LoadState<T>>({ status: 'loading' });
+  const [state, setState] = useState<LoadSnapshot<T>>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((current) => current + 1), []);
 
   useEffect(() => {
+    // Reading the counter makes the retry-trigger dependency explicit to static analysis.
+    void attempt;
     let cancelled = false;
     setState({ status: 'loading' });
     fetch(url)
@@ -42,7 +48,7 @@ export function useJson<T>(url: string): LoadState<T> {
     return () => {
       cancelled = true;
     };
-  }, [url]);
+  }, [url, attempt]);
 
-  return state;
+  return { ...state, retry };
 }

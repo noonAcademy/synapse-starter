@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HeaderFacets } from '../brand/HeaderFacets';
 import { useI18n } from '../brand/i18n';
 import { NoonLogo } from '../brand/NoonLogo';
 import { LanguageSwitch, ThemeToggle } from '../brand/Toggles';
@@ -8,7 +9,7 @@ import { type AppPage, getPageForPath, listAppPages } from './pages';
 
 // The shipped product's chrome — what end users see at `/` in a published deployment. Deliberately
 // NOT the console chrome: this is the app the builder is making, so keep it clean. Its look comes
-// entirely from the tokens in ./theme.css (bg-surface, text-ink, rounded-control, …) — restyle the
+// entirely from the tokens in ./theme.css (bg-surface, text-ink, rounded-button, …) — restyle the
 // app by editing that file, never by hardcoding colors here.
 
 type AuthState = 'probing' | 'authenticated' | 'unauthenticated';
@@ -103,12 +104,13 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen flex-col bg-surface font-app text-body text-ink">
-      <header className="border-b border-line bg-card">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-gutter py-4">
+      <header className="relative overflow-hidden border-b border-line bg-card">
+        <HeaderFacets />
+        <div className="relative z-10 mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-gutter py-4">
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="flex items-center gap-3 font-display text-lg font-bold text-ink"
+            className="flex items-center gap-3 rounded-tag font-display text-lg font-bold text-ink focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <NoonLogo className="h-6" />
             <span className="border-s border-line ps-3">{APP_NAME}</span>
@@ -136,7 +138,7 @@ export function AppShell() {
         <button
           type="button"
           onClick={() => navigate('/synapse')}
-          className="inline-flex items-center gap-1 text-caption text-ink-faint transition-colors hover:text-ink-muted"
+          className="inline-flex items-center gap-1 rounded-tag text-caption text-ink-muted transition-colors hover:text-link focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <span aria-hidden>⚙</span>
           Synapse
@@ -164,8 +166,8 @@ function AppNav({
           type="button"
           onClick={() => onNavigate(p.path)}
           aria-current={current === p.path ? 'page' : undefined}
-          className={`rounded-control px-3 py-1.5 text-body font-medium transition-colors ${
-            current === p.path ? 'bg-primary/15 text-primary-ink' : 'text-ink-muted hover:text-ink'
+          className={`rounded-button px-3 py-1.5 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink ${
+            current === p.path ? 'bg-muted text-primary-ink' : 'text-ink-muted hover:text-ink'
           }`}
         >
           {p.title}
@@ -178,9 +180,13 @@ function AppNav({
 function NotFound({ onHome }: { onHome: () => void }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-control border border-dashed border-line px-4 py-10 text-center text-body text-ink-muted">
+    <div className="rounded-card border border-line bg-card px-4 py-10 text-center text-body text-ink-muted shadow-card">
       <p>{t('notFound')}</p>
-      <button type="button" onClick={onHome} className="mt-2 font-medium text-accent">
+      <button
+        type="button"
+        onClick={onHome}
+        className="mt-2 rounded-tag font-medium text-link hover:text-link-pressed focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
+      >
         {t('goHome')}
       </button>
     </div>

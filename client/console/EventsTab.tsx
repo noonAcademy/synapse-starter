@@ -1,6 +1,6 @@
 import type { PublishLogEntry } from '@noonacademy/synapse-sdk';
 import { relativeTime } from '../format';
-import { EmptyState, Pill, SectionHeading } from '../ui';
+import { EmptyState, ErrorState, Pill, SectionHeading, Skeleton } from '../ui';
 import { useJson } from '../useJson';
 
 interface CatalogGroup {
@@ -41,26 +41,26 @@ function Activity() {
         it has sent since it last started.
       </SectionHeading>
 
-      {state.status === 'loading' && <p className="text-sm text-slate-500">Loading…</p>}
+      {state.status === 'loading' && <Skeleton label="Loading sent events" />}
       {state.status === 'error' && (
-        <p className="text-sm text-rose-600">Couldn't load this: {state.message}</p>
+        <ErrorState message={`Couldn't load this: ${state.message}`} onRetry={state.retry} />
       )}
       {state.status === 'ready' &&
         (state.data.length === 0 ? (
           <EmptyState>Nothing sent yet. Events show up here once they go through.</EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200">
+          <ul className="divide-y divide-line overflow-hidden rounded-tile border border-line bg-card">
             {state.data.map((event) => (
               <li
                 key={`${event.at}-${event.type}-${event.status}-${event.eventId ?? event.error ?? ''}`}
                 className="px-3 py-2.5"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                  <span className="rounded-tag bg-muted px-2 py-0.5 text-xs text-ink">
                     {event.type}
                   </span>
                   <EventStatus status={event.status} />
-                  <span className="ml-auto text-xs text-slate-400">{relativeTime(event.at)}</span>
+                  <span className="ms-auto text-xs text-ink-muted">{relativeTime(event.at)}</span>
                 </div>
                 <EventDetailLine event={event} />
               </li>
@@ -95,7 +95,7 @@ function EventDetailLine({ event }: { event: PublishLogEntry }) {
   if (parts.length === 0) {
     return null;
   }
-  return <p className="mt-1 break-words text-xs text-slate-400">{parts.join(' · ')}</p>;
+  return <p className="mt-1 break-words text-xs text-ink-muted">{parts.join(' · ')}</p>;
 }
 
 // ---------------------------------------------------------------------------
@@ -106,36 +106,35 @@ function CatalogSection() {
   const state = useJson<EventCatalog>('/__synapse/catalog');
 
   if (state.status === 'loading') {
-    return <p className="text-sm text-slate-500">Loading…</p>;
+    return <Skeleton label="Loading the event catalog" />;
   }
   if (state.status === 'error') {
-    return <p className="text-sm text-rose-600">Couldn't load the catalog: {state.message}</p>;
+    return (
+      <ErrorState message={`Couldn't load the catalog: ${state.message}`} onRetry={state.retry} />
+    );
   }
 
   const catalog = state.data;
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-ink-muted">
         These are the kinds of thing your app can tell Noon about.{' '}
-        <strong className="font-medium text-slate-700">
+        <strong className="font-medium text-ink">
           Need a new one? Just ask the Replit agent to build the feature that needs it
         </strong>{' '}
         — it defines and sends the event for you. Nothing to set up here. What your app has actually
-        sent shows under{' '}
-        <strong className="font-medium text-slate-700">“What your app has sent”</strong> above.
+        sent shows under <strong className="font-medium text-ink">“What your app has sent”</strong>{' '}
+        above.
       </p>
 
       {catalog.groups.map((group) => (
         <div key={group.namespace}>
-          <h4 className="text-sm font-medium text-slate-700">
-            {group.namespace} <span className="text-slate-400">({group.eventTypes.length})</span>
+          <h4 className="text-sm font-medium text-ink">
+            {group.namespace} <span className="text-ink-muted">({group.eventTypes.length})</span>
           </h4>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {group.eventTypes.map((type) => (
-              <span
-                key={type}
-                className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
-              >
+              <span key={type} className="rounded-tag bg-muted px-2 py-0.5 text-xs text-ink-muted">
                 {type}
               </span>
             ))}
@@ -143,7 +142,7 @@ function CatalogSection() {
         </div>
       ))}
 
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-ink-muted">
         For developers: send one with{' '}
         <code className="font-mono">synapse.publishEvent(type, payload)</code>.
       </p>

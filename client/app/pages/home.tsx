@@ -34,12 +34,12 @@ function NotBuiltYet() {
       </div>
 
       <ol className="space-y-3 text-start text-body text-ink">
-        <li className="flex gap-3 rounded-card border border-line bg-card p-card">
-          <span className="font-display font-bold text-primary-ink">1</span>
+        <li className="flex gap-3 rounded-card border border-line bg-card p-card shadow-card">
+          <span className="font-display font-bold text-next-ink">1</span>
           <span>{t('notBuiltStep1')}</span>
         </li>
-        <li className="flex gap-3 rounded-card border border-line bg-card p-card">
-          <span className="font-display font-bold text-primary-ink">2</span>
+        <li className="flex gap-3 rounded-card border border-line bg-card p-card shadow-card">
+          <span className="font-display font-bold text-next-ink">2</span>
           <span>{t('notBuiltStep2')}</span>
         </li>
       </ol>
