@@ -1,5 +1,6 @@
+import { ChevronRight, Database } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Card, CopyBox, Pill } from '../ui';
+import { Card, CopyBox, ErrorState, Pill } from '../ui';
 import { type LoadState, useJson } from '../useJson';
 import type { TabId } from './ConsoleApp';
 import type { VerifyState } from './useVerify';
@@ -79,20 +80,32 @@ export function HomeTab({
   const readCount = reads.status === 'ready' ? reads.data.length : null;
   const firstView = reads.status === 'ready' ? reads.data[0]?.title : undefined;
   const eventKinds = catalog.status === 'ready' ? catalog.data.total : null;
+  const failed = [overview, setup, reads, catalog].filter((state) => state.status === 'error');
 
   return (
     <section className="space-y-8">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
           What do you want to build?
         </h1>
-        <p className="text-sm leading-relaxed text-slate-600">
+        <p className="text-sm leading-relaxed text-ink-muted">
           This app pulls live Noon data into your pages, and tells Noon when things happen in your
           app. Four checks tell you it's ready.
         </p>
       </div>
 
       <SetupChecklist overview={overview} setup={setup} verify={verify} />
+
+      {failed.length > 0 && (
+        <ErrorState
+          message="Couldn't load part of your workspace overview."
+          onRetry={() =>
+            failed.forEach((state) => {
+              state.retry();
+            })
+          }
+        />
+      )}
 
       <KitUpdateNotice kit={kit} />
 
@@ -106,15 +119,16 @@ export function HomeTab({
       <button
         type="button"
         onClick={() => onNavigate('get-data')}
-        className="block w-full rounded-2xl border border-indigo-200 bg-indigo-50 p-5 text-left shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+        className="block w-full rounded-card border border-primary bg-primary p-5 text-left text-on-primary shadow-card transition-colors hover:bg-primary-strong focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <span className="flex items-center justify-between gap-2">
-          <span className="text-base font-semibold text-indigo-900">Get Noon data into my app</span>
-          <span aria-hidden className="text-indigo-400">
-            →
+          <span className="inline-flex items-center gap-2 text-base font-semibold">
+            <Database className="size-5" aria-hidden="true" />
+            Get Noon data into my app
           </span>
+          <ChevronRight className="size-5" aria-hidden="true" />
         </span>
-        <span className="mt-1 block text-sm text-indigo-800">
+        <span className="mt-1 block text-sm">
           Describe it in plain English. We turn it into a one-paste instruction for the Replit
           agent, which builds the page for you.
         </span>
@@ -180,7 +194,7 @@ function SetupChecklist({
 
   return (
     <Card>
-      <h2 className="text-sm font-semibold text-slate-900">Is your app ready?</h2>
+      <h2 className="text-sm font-semibold text-ink">Is your app ready?</h2>
       <ol className="mt-4 space-y-4">
         {checks.map((check, i) => (
           <ChecklistRow key={check.title} n={i + 1} check={check} />
@@ -231,7 +245,8 @@ function secretsCheck(setup: LoadState<Setup>, portalBase: string): Check {
         <>
           Add the missing key{missing.length > 1 ? 's' : ''} in Replit's <strong>Secrets</strong>{' '}
           pane (the 🔒 icon). Your app credentials come from the Citadel portal:{' '}
-          <code className="font-mono text-xs">{portalBase}/portal/replit-apps</code> → Create app.
+          <code className="break-all font-mono text-xs">{portalBase}/portal/replit-apps</code> →
+          Create app.
         </>
       ),
     };
@@ -278,12 +293,12 @@ function connectionFix(o: Overview): ReactNode {
     return (
       <>
         Your keys don't belong to this Citadel — re-running won't change that. Open{' '}
-        <code className="font-mono text-xs">{o.baseUrl}/portal/replit-apps</code> and check your app
-        is listed there
+        <code className="break-all font-mono text-xs">{o.baseUrl}/portal/replit-apps</code> and
+        check your app is listed there
         {o.appId ? (
           <>
             {' '}
-            as <code className="font-mono text-xs">{o.appId}</code>
+            as <code className="break-all font-mono text-xs">{o.appId}</code>
           </>
         ) : null}
         . Keys made on the other Citadel (staging vs production) won't work: either change{' '}
@@ -393,28 +408,28 @@ function ChecklistRow({ n, check }: { n: number; check: Check }) {
         aria-hidden
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-medium ${
           check.status === 'good'
-            ? 'bg-emerald-100 text-emerald-700'
+            ? 'bg-success-surface text-success-ink'
             : check.status === 'bad'
-              ? 'bg-rose-100 text-rose-700'
-              : 'bg-slate-100 text-slate-500'
+              ? 'bg-danger-surface text-danger-ink'
+              : 'bg-muted text-ink-muted'
         }`}
       >
         {n}
       </span>
       <div className="min-w-0 space-y-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
           {check.title}
           <Pill tone={pill.tone}>{pill.label}</Pill>
         </p>
-        <p className="text-sm text-slate-600">{check.summary}</p>
+        <p className="text-sm text-ink-muted">{check.summary}</p>
         {check.extra}
         {check.fix && (check.status === 'bad' || check.status === 'skipped') && (
           // Rose only when something is actually wrong — a skipped check reads as information.
           <p
             className={
               check.status === 'bad'
-                ? 'rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800'
-                : 'rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600'
+                ? 'rounded-tile border border-danger/30 bg-danger-surface px-3 py-2 text-sm text-danger-ink'
+                : 'rounded-tile border border-line bg-muted px-3 py-2 text-sm text-ink-muted'
             }
           >
             {check.fix}
@@ -466,11 +481,11 @@ function DeployReadinessNotice({
   const missing = missingDeployOnly.length > 0 ? missingDeployOnly : missingShared;
 
   return (
-    <Card className="border-slate-200 bg-slate-50/60">
-      <h3 className="text-sm font-semibold text-slate-700">
+    <Card className="bg-muted">
+      <h3 className="text-sm font-semibold text-ink">
         Before you deploy: sign-in isn't configured yet
       </h3>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-ink-muted">
         Your workspace is fine — this is only about the published app. Replit deployments put your
         app behind <strong>Sign in with Noon</strong>, and that gate needs{' '}
         {missing.length === 1 ? 'one more value' : `${missing.length} more values`}. Until{' '}
@@ -486,27 +501,28 @@ function DeployReadinessNotice({
         ))}
       </p>
       {missingDeployOnly.length > 0 && missingShared.length > 0 && (
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-ink-muted">
           Sign-in also needs {missingShared.join(' and ')} from check 1 above — the login flow signs
           its Citadel calls with the same keys.
         </p>
       )}
-      <ol className="mt-3 space-y-2 text-sm text-slate-600">
+      <ol className="mt-3 space-y-2 text-sm text-ink-muted">
         <li>
           <strong>1.</strong> In Replit's <strong>Secrets</strong> pane (the 🔒 icon), set{' '}
           <code className="font-mono text-xs">APP_OAUTH_REDIRECT_URI</code> to your deployment's
-          callback URL — <code className="font-mono text-xs">{REDIRECT_URI_SHAPE}</code> — and{' '}
-          <code className="font-mono text-xs">APP_SESSION_SECRET</code> to a random value you mint
-          yourself in the Shell:
+          callback URL — <code className="break-all font-mono text-xs">{REDIRECT_URI_SHAPE}</code> —
+          and <code className="font-mono text-xs">APP_SESSION_SECRET</code> to a random value you
+          mint yourself in the Shell:
           <span className="mt-1 block">
             <CopyBox text={SESSION_SECRET_COMMAND} />
           </span>
         </li>
         <li>
           <strong>2.</strong> Register that same callback URL in the Citadel portal:{' '}
-          <code className="font-mono text-xs">{portalBase}/portal/replit-apps</code> → your app →
-          redirect URI. The match is exact and <code className="font-mono text-xs">https://</code>{' '}
-          is required — sign-in fails while the two differ by even a trailing slash.
+          <code className="break-all font-mono text-xs">{portalBase}/portal/replit-apps</code> →
+          your app → redirect URI. The match is exact and{' '}
+          <code className="font-mono text-xs">https://</code> is required — sign-in fails while the
+          two differ by even a trailing slash.
         </li>
       </ol>
     </Card>
@@ -542,13 +558,13 @@ function StaleReadsNotice({ registry }: { registry: LoadState<RegistryFreshnessP
   const stale = (registry.data.reads ?? []).filter((r) => r.verdict === 'stale');
   if (stale.length === 0) return null;
   return (
-    <Card className="border-slate-200 bg-slate-50/60">
-      <h3 className="text-sm font-semibold text-slate-700">
+    <Card className="bg-muted">
+      <h3 className="text-sm font-semibold text-ink">
         {stale.length === 1
           ? '1 read predates the current data registry'
           : `${stale.length} reads predate the current data registry`}
       </h3>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-ink-muted">
         The registry has changed since {stale.length === 1 ? 'this read was' : 'these reads were'}{' '}
         baked ({stale.map((r) => r.title).join(', ')}). Nothing is necessarily broken — when you're
         ready, paste this to your agent to re-check {stale.length === 1 ? 'it' : 'them'}:
@@ -571,11 +587,9 @@ function StaleReadsNotice({ registry }: { registry: LoadState<RegistryFreshnessP
 function KitUpdateNotice({ kit }: { kit: LoadState<Kit> }) {
   if (kit.status !== 'ready' || !kit.data.updateAvailable || !kit.data.latest) return null;
   return (
-    <Card className="border-slate-200 bg-slate-50/60">
-      <h3 className="text-sm font-semibold text-slate-700">
-        Kit update available ({kit.data.latest})
-      </h3>
-      <p className="mt-1 text-sm text-slate-600">
+    <Card className="bg-muted">
+      <h3 className="text-sm font-semibold text-ink">Kit update available ({kit.data.latest})</h3>
+      <p className="mt-1 text-sm text-ink-muted">
         The starter kit this app was built from has improved
         {kit.data.local ? ` since version ${kit.data.local}` : ''}. Nothing is broken — when you're
         ready, paste this to your agent and it upgrades the kit without touching your app's pages:
@@ -593,11 +607,11 @@ function KitUpdateNotice({ kit }: { kit: LoadState<Kit> }) {
 
 function KickoffCard() {
   return (
-    <Card className="border-indigo-200 bg-indigo-50/50">
-      <h3 className="text-sm font-semibold text-indigo-900">
+    <Card className="border-next-mark/30 bg-next-surface">
+      <h3 className="text-sm font-semibold text-next-ink">
         Kickoff prompt — start your first build
       </h3>
-      <p className="mt-1 text-sm text-indigo-800">
+      <p className="mt-1 text-sm text-next-ink">
         Replace the first line with what you want, then paste it into the Agent chat in Replit — the
         panel where you typed to build this app.
       </p>
@@ -621,15 +635,16 @@ function SecondaryCard({
     <button
       type="button"
       onClick={onClick}
-      className="group rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+      className="group rounded-card border border-line bg-card p-5 text-left shadow-card transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       <span className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-slate-900">{title}</span>
-        <span aria-hidden className="text-slate-300 group-hover:text-indigo-500">
-          →
-        </span>
+        <span className="text-sm font-semibold text-ink">{title}</span>
+        <ChevronRight
+          className="size-4 text-ink-faint group-hover:text-primary-ink"
+          aria-hidden="true"
+        />
       </span>
-      <span className="mt-1 block text-sm text-slate-500">{children}</span>
+      <span className="mt-1 block text-sm text-ink-muted">{children}</span>
     </button>
   );
 }

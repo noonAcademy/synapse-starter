@@ -146,10 +146,17 @@ it('rebinds public semantic variables in the console scope, isolating both app o
   const start = css.indexOf('.synapse-console {');
   const consoleBlock = css.slice(start, css.indexOf('\n}', start));
   for (const role of [
+    '--noon-primary: #5fd3a8',
+    '--noon-next-surface: #f4e4da',
+    '--noon-disabled: #ededeb',
+    '--noon-facet-a: #f7f5f2',
     '--color-primary: var(--noon-primary)',
     '--color-surface: var(--noon-surface)',
     '--color-ink: var(--noon-ink)',
     '--color-link: var(--noon-link)',
+    '--color-next-surface: var(--noon-next-surface)',
+    '--color-disabled: var(--noon-disabled)',
+    '--color-facet-a: var(--noon-facet-a)',
     '--shadow-card: var(--noon-shadow-card)',
     '--radius-card: 1.375rem',
     '--font-app:',

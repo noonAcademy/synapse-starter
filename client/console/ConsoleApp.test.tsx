@@ -34,8 +34,13 @@ describe('<ConsoleApp />', () => {
   });
 
   it('keeps the console chrome up when the workspace endpoints are unreachable', () => {
-    render(<ConsoleApp />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Synapse' })).toBeTruthy();
+    const { container } = render(<ConsoleApp />);
+    const heading = screen.getByRole('heading', { level: 1, name: 'Synapse' });
+    expect(heading).toBeTruthy();
     expect(screen.getByRole('link', { name: /Preview your app/ })).toBeTruthy();
+    expect(heading.closest('header')?.className).not.toContain('overflow-hidden');
+    expect(heading.closest('header')?.className).toContain('z-20');
+    expect(container.querySelector('svg')?.className.baseVal).toContain('overflow-hidden');
+    expect(container.querySelector('polygon')?.getAttribute('points')).toBe('0,0 700,0 0,100');
   });
 });

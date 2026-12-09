@@ -1,7 +1,7 @@
 # AGENTS.md — working in the Synapse starter
 
-> **Kit compatibility: these rules describe kit `2026.12.09` or later.** Check this clone's
-> [`TEMPLATE_VERSION`](TEMPLATE_VERSION) file: if it is missing or older than `2026.12.09`
+> **Kit compatibility: these rules describe kit `2026.12.09.3` or later.** Check this clone's
+> [`TEMPLATE_VERSION`](TEMPLATE_VERSION) file: if it is missing or older than `2026.12.09.3`
 > (compare numerically, part by part — never as strings), your kit predates these rules — tell
 > the builder a kit upgrade is available and offer to run the **synapse-upgrade** skill
 > (fetching `UPGRADE.md` and `UPGRADES.md` live from the template repo) before other work.
@@ -134,7 +134,7 @@ path in the repo has exactly one owner. The machine-readable contract is
   system (`client/brand/`), the docs (`AGENTS.md`, `README.md`, `INTEGRATE.md`, `replit.md`,
   upgrade files), tooling configs, and these files inside the app surface:
   `client/app/pages/synapse.tsx` and the blocks `client/app/blocks/ViewBlock.tsx` and
-  `client/app/blocks/ChartBlock.tsx` (with its test).
+  `client/app/blocks/ChartBlock.tsx` (with their tests).
   A synapse-owned pattern claims **only files the template actually ships** — a file the
   builder created that happens to match (e.g. a new file under `server/`) is builder-owned.
 - **Builder-owned** — **never touched by an upgrade.** The app surface is released to the

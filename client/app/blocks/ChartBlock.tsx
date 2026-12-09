@@ -16,6 +16,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { AppErrorState, AppSkeleton } from '../../brand/AsyncState';
 import { localeOf, useI18n } from '../../brand/i18n';
 import { useView, type ViewData } from '../../useView';
 import { AppCard, AppEmptyState, DataTable } from '../ui';
@@ -167,9 +168,17 @@ export function ChartBlock(props: ChartBlockProps) {
 
   return (
     <AppCard>
-      {state.status === 'loading' && <p className="text-body text-ink-muted">{t('loading')}</p>}
-      {state.status === 'error' && <AppEmptyState>{t('chartUnavailable')}</AppEmptyState>}
-      {state.status === 'ready' && <ChartBlockBody view={state.data} {...props} />}
+      {state.status === 'loading' && <AppSkeleton label={t('loading')} />}
+      {state.status === 'error' && (
+        <AppErrorState
+          message={t('chartUnavailable')}
+          retryLabel={t('retry')}
+          onRetry={state.retry}
+        />
+      )}
+      {state.status === 'ready' && (
+        <ChartBlockBody view={state.data} onRetry={state.retry} {...props} />
+      )}
     </AppCard>
   );
 }
@@ -182,7 +191,8 @@ function ChartBlockBody({
   title,
   height = 280,
   showTable = true,
-}: ChartBlockProps & { view: ViewData }) {
+  onRetry,
+}: ChartBlockProps & { view: ViewData; onRetry: () => void }) {
   const palette = usePalette();
   // Subscribing re-renders the chart when the language (and so the direction) changes.
   const { t, lang } = useI18n();
@@ -212,7 +222,7 @@ function ChartBlockBody({
   if (view.error !== null) {
     return (
       <ChartFrame view={view} title={title}>
-        <AppEmptyState>{t('chartLoadFailed')}</AppEmptyState>
+        <AppErrorState message={t('chartLoadFailed')} retryLabel={t('retry')} onRetry={onRetry} />
       </ChartFrame>
     );
   }
@@ -353,7 +363,7 @@ function ChartBlockBody({
 
       {showTable && (
         <details className="mt-3">
-          <summary className="cursor-pointer text-caption text-ink-muted">
+          <summary className="cursor-pointer rounded-tag text-caption text-ink-muted focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink">
             {t('showNumbers')}
           </summary>
           <div className="mt-2">
@@ -382,7 +392,7 @@ function ChartFrame({
       <h3 className="text-body font-semibold text-ink">{title ?? view.title}</h3>
       <p className="text-body text-ink-muted">{view.description}</p>
       {view.configured && view.dataAsOf !== null && (
-        <p className="mt-1 text-caption text-ink-faint">
+        <p className="mt-1 text-caption text-ink-muted">
           {t('updated', { time: formatRelative(view.dataAsOf) })}
         </p>
       )}

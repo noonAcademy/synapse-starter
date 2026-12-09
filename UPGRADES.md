@@ -25,6 +25,88 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 
 ---
 
+## 2026.12.09.3 — Proven Routes builder console and retryable data states
+
+### What changed
+
+The workspace console now uses the same semantic Proven Routes roles, shapes, facets and functional
+Lucide icons as the shipped starter. Its header and horizontally scrolling navigation stay within a
+320px viewport, and verify details open above the navigation without clipping or escaping the page
+gutters. Loading branches use skeletons, API errors offer Retry without reloading the page, and the
+shipped `ViewBlock` and `ChartBlock` use the same retry contract. The console pins both raw
+`--noon-*` inputs and generated `--color-*` / `--shadow-*` outputs, so app token overrides cannot
+leak into the builder surface.
+
+### Why a clone should care
+
+The builder no longer sees the retired console palette or passive error text, and a transient read
+failure is recoverable in place. This updates only existing network-state rendering and console
+presentation: routes, reads, events, access gates, app/console switching and builder-owned pages are
+unchanged.
+
+### Recipe
+
+1. Ensure the shared package dependency without replacing other package fields. If
+   `lucide-react` is absent or its installed range does not include `1.89.0`, run:
+
+   ```bash
+   npm install lucide-react@^1.89.0
+   ```
+
+   Keep a compatible newer range already selected by the builder. Let npm regenerate the lockfile;
+   never copy `package.json` or `package-lock.json` from the template.
+2. Copy these Synapse-owned paths from current template `main` when they differ:
+
+   ```text
+   client/RowsTable.tsx
+   client/ui.tsx
+   client/ui.test.tsx
+   client/useJson.ts
+   client/useJson.test.tsx
+   .synapse/ownership.json
+   client/brand/AsyncState.tsx
+   client/brand/HeaderFacets.tsx
+   client/brand/HeaderFacets.test.tsx
+   client/brand/noon.css
+   client/brand/strings.ts
+   client/brand/Toggles.tsx
+   client/app/blocks/ViewBlock.tsx
+   client/app/blocks/ViewBlock.test.tsx
+   client/app/blocks/ChartBlock.tsx
+   client/app/blocks/ChartBlock.test.tsx
+   client/app/pages/synapse.tsx
+   client/console/ConsoleApp.tsx
+   client/console/ConsoleApp.test.tsx
+   client/console/EventsTab.tsx
+   client/console/GetDataTab.tsx
+   client/console/HomeTab.tsx
+   client/console/HomeTab.test.tsx
+   client/console/SettingsTab.tsx
+   client/console/SettingsTab.test.tsx
+   client/console/VerifyChip.tsx
+   client/console/VerifyChip.test.tsx
+   client/console/ViewsTab.tsx
+   client/console/WorkspaceLock.tsx
+   scripts/brand-tokens.test.ts
+   AGENTS.md
+   ```
+
+   Other console tests and `client/console/useVerify.ts` are already compatible and need no
+   overwrite. `client/useView.ts` inherits Retry through `useJson` and needs no source change.
+3. Do not edit builder-owned pages or their state handling. The copied Synapse-owned app blocks
+   import the copied `client/brand/AsyncState.tsx`; a builder's custom components may adopt it
+   separately only with normal builder approval.
+
+### Verify
+
+- `npm run verify`, `npm run build` and `npm run check:release` pass.
+- At 320px, the console header, tabs and every page stay inside the viewport; verify details remain
+  between the header gutters above the nav, and wide SQL/tables scroll inside their own containers.
+- Override both `--noon-primary` and `--color-primary` at app scope: the shipped app follows the
+  override, while computed console primary, surface, Next, facet and shadow roles remain the base.
+- Force one console request and one shipped view request to fail, then confirm Retry repeats the
+  request and reaches the ready state without a page reload.
+
 ## 2026.12.09.2 — retire the old illustration and display-font pack
 
 ### What changed
@@ -50,9 +132,10 @@ already chose one of those assets is protected by the guarded recipe below.
 2. If the search has no matches, delete the files under `client/brand/illustrations/` and the
    four retired font files `Quicksand-Bold.woff2`, `Tajawal-Bold.woff2`,
    `OFL-Quicksand.txt`, and `OFL-Tajawal.txt`. Skip a path already absent.
-3. If the search finds a builder-owned import or font override, do not delete its dependency and
-   do not rewrite that builder file. Keep only the required legacy file(s), list them in the
-   upgrade report, and offer a separate builder-approved migration.
+3. If the search finds a builder-owned asset import or an `@font-face` / font-family override in
+   `theme.css`, do not delete the referenced SVG, WOFF2 or licence and do not rewrite that builder
+   file. Keep only the required legacy file(s), list them in the upgrade report, and offer a
+   separate builder-approved migration.
 4. Copy Synapse-owned `biome.json` from current template `main` when it still excludes
    `client/brand/illustrations`.
 
@@ -95,25 +178,28 @@ the builder-owned shell, login and home examples require the builder's approval.
 
    ```bash
    for f in client/brand/noon.css client/brand/HeaderFacets.tsx \
+     client/brand/HeaderFacets.test.tsx \
      client/app/blocks/ChartBlock.tsx client/app/blocks/ChartBlock.test.tsx \
      client/app/pages/synapse.tsx scripts/brand-icons.ts scripts/brand-icons.test.ts \
      scripts/brand-tokens.test.ts scripts/check-theme-tokens.ts \
      scripts/check-theme-tokens.test.ts .agents/skills/synapse-design-system/SKILL.md \
      .agents/skills/synapse-design-system/brand.md .agents/skills/synapse-plan-first/SKILL.md \
      .agents/skills/synapse-arabic-rtl/SKILL.md .agents/skills/synapse-add-page/SKILL.md \
-     .agents/skills/synapse-chart/SKILL.md AGENTS.md; do
+     .agents/skills/synapse-chart/SKILL.md client/brand/Toggles.tsx AGENTS.md; do
      cp "<template>/$f" "$f"
    done
    ```
 
 3. Guided edit for shared `client/app/theme.css`: preserve all builder additions. If adopting
    Proven Routes, keep the brand import and set the default `--app-face` to `#5fd3a8` only when
-   it still has the old template default. If preserving the old look, copy the old palette and
-   shape declarations from the saved branch-point files beneath the import in the same selectors.
-   In both cases, leave a builder-chosen face colour unchanged.
+   it still has the old template default. A builder-selected `--app-face` continues to generate
+   the favicon; an absent or invalid value falls back to the new green. Existing
+   `--noon-accent` / `--noon-on-accent` overrides remain compatibility aliases. If preserving the
+   old look, copy the old palette and shape declarations from the saved branch-point files beneath
+   the import in the same selectors. In both cases, leave a builder-chosen face colour unchanged.
 4. Builder-owned fresh-template examples are optional app work, never an upgrade overwrite. With
-   approval, follow current template versions of `client/brand/Toggles.tsx`,
-   `client/app/AppShell.tsx`, `client/app/LoginScreen.tsx`, `client/app/ui.tsx` and
+   approval, follow current template versions of `client/app/AppShell.tsx`,
+   `client/app/LoginScreen.tsx`, `client/app/ui.tsx` and
    `client/app/pages/home.tsx` to adopt the facets, intent-specific shapes and new roles. Do not
    edit a clone's existing `SPEC.md`; record the chosen look there only as normal builder work.
 5. Delete the two `.local` saves only after the chosen app look passes `npm run check:theme`.

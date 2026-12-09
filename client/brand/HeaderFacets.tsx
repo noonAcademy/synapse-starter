@@ -42,9 +42,15 @@ export function facetPolygonPoints(isRtl: boolean) {
   }));
 }
 
-export function HeaderFacets({ className = '' }: { className?: string }) {
-  const { dir } = useI18n();
-  const polygons = facetPolygonPoints(dir === 'rtl');
+export function HeaderFacets({
+  className = '',
+  direction,
+}: {
+  className?: string;
+  direction?: 'ltr' | 'rtl';
+}) {
+  const { dir: languageDirection } = useI18n();
+  const polygons = facetPolygonPoints((direction ?? languageDirection) === 'rtl');
 
   return (
     <svg
@@ -52,7 +58,7 @@ export function HeaderFacets({ className = '' }: { className?: string }) {
       focusable="false"
       viewBox={`0 0 ${FACETS_VIEWBOX_WIDTH} ${FACETS_VIEWBOX_HEIGHT}`}
       preserveAspectRatio="none"
-      className={`pointer-events-none absolute inset-x-0 top-0 h-24 w-full ${className}`}
+      className={`pointer-events-none absolute inset-x-0 top-0 h-24 w-full overflow-hidden ${className}`}
     >
       {polygons.map(({ tone, points }) => (
         <polygon key={tone} points={points} fill={`var(--color-facet-${tone})`} />

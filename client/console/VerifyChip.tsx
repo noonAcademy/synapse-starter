@@ -1,5 +1,6 @@
+import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { Pill } from '../ui';
+import { IconButton, Pill } from '../ui';
 import type { VerifyState, VerifyStep } from './useVerify';
 
 // The console header's persistent "do the checks pass?" chip. Presentational: the verify state
@@ -31,7 +32,7 @@ export function VerifyChip({ state, onRerun }: { state: VerifyState; onRerun: ()
   const unavailable = steps.filter((s) => s.status === 'unavailable');
 
   return (
-    <div className="relative flex shrink-0 items-center gap-1.5">
+    <div className="static flex shrink-0 items-center gap-1.5 sm:relative">
       {running && <Pill tone="neutral">Checking…</Pill>}
       {state.status === 'error' && (
         <Pill tone="warn" title={state.message}>
@@ -47,7 +48,7 @@ export function VerifyChip({ state, onRerun }: { state: VerifyState; onRerun: ()
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+            className="inline-flex items-center gap-1 rounded-tag border border-danger/30 bg-danger-surface px-2 py-0.5 text-xs font-medium text-danger-ink hover:border-danger focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {failing.length} failing
           </button>
@@ -56,41 +57,42 @@ export function VerifyChip({ state, onRerun }: { state: VerifyState; onRerun: ()
             type="button"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+            className="inline-flex items-center gap-1 rounded-tag border border-line bg-muted px-2 py-0.5 text-xs font-medium text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {unavailable.length} not run here
           </button>
         ))}
-      <button
-        type="button"
+      <IconButton
+        label="Re-run checks"
         onClick={() => {
           setOpen(false);
           onRerun();
         }}
         disabled={running}
-        title="Re-run checks (secret scan, typecheck, lint, tests, theme tokens)"
-        aria-label="Re-run checks"
-        className="rounded-md px-1.5 py-0.5 text-sm text-slate-400 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 disabled:cursor-not-allowed disabled:opacity-40"
+        className="size-8"
       >
-        ↻
-      </button>
+        <RefreshCw className={`size-4 ${running ? 'animate-spin' : ''}`} aria-hidden="true" />
+      </IconButton>
 
       {open && state.status === 'ready' && !state.data.ok && (
-        <div className="absolute right-0 top-full z-10 mt-2 w-[28rem] max-w-[85vw] rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-lg">
+        <section
+          aria-label="Verification details"
+          className="absolute inset-x-4 top-full z-30 mt-2 rounded-card border border-line bg-card p-4 text-left shadow-overlay sm:start-auto sm:end-0 sm:w-[28rem] sm:max-w-[calc(100vw-3rem)]"
+        >
           <ul className="space-y-2">
             {steps.map((step) => {
               const pill = STEP_PILL[step.status];
               return (
                 <li key={step.name} className="min-w-0 space-y-2">
-                  <span className="flex items-center gap-2 text-sm text-slate-700">
+                  <span className="flex items-center gap-2 text-sm text-ink">
                     <Pill tone={pill.tone}>{pill.label}</Pill>
                     <span className="font-medium">{step.name}</span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-ink-muted">
                       {formatDuration(step.durationMs)}
                     </span>
                   </span>
                   {step.status !== 'pass' && (
-                    <pre className="max-h-64 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                    <pre className="max-h-64 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-tile border border-line bg-muted px-3 py-2 font-mono text-xs text-ink">
                       {step.output || '(no output)'}
                     </pre>
                   )}
@@ -98,12 +100,12 @@ export function VerifyChip({ state, onRerun }: { state: VerifyState; onRerun: ()
               );
             })}
           </ul>
-          <p className="mt-3 text-xs text-slate-400">
+          <p className="mt-3 text-xs text-ink-muted">
             {failing.length > 0
               ? "Later steps don't run after a failure — fix the red step and re-run."
               : 'These run on the deployment build, where the full toolchain is installed. Run `npm run verify` in the Shell to run them here.'}
           </p>
-        </div>
+        </section>
       )}
     </div>
   );

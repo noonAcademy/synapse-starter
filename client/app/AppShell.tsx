@@ -110,7 +110,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="flex items-center gap-3 font-display text-lg font-bold text-ink"
+            className="flex items-center gap-3 rounded-tag font-display text-lg font-bold text-ink focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <NoonLogo className="h-6" />
             <span className="border-s border-line ps-3">{APP_NAME}</span>
@@ -138,7 +138,7 @@ export function AppShell() {
         <button
           type="button"
           onClick={() => navigate('/synapse')}
-          className="inline-flex items-center gap-1 text-caption text-ink-muted transition-colors hover:text-link"
+          className="inline-flex items-center gap-1 rounded-tag text-caption text-ink-muted transition-colors hover:text-link focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <span aria-hidden>⚙</span>
           Synapse
@@ -166,7 +166,7 @@ function AppNav({
           type="button"
           onClick={() => onNavigate(p.path)}
           aria-current={current === p.path ? 'page' : undefined}
-          className={`rounded-button px-3 py-1.5 text-body font-medium transition-colors ${
+          className={`rounded-button px-3 py-1.5 text-body font-medium transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink ${
             current === p.path ? 'bg-muted text-primary-ink' : 'text-ink-muted hover:text-ink'
           }`}
         >
@@ -185,7 +185,7 @@ function NotFound({ onHome }: { onHome: () => void }) {
       <button
         type="button"
         onClick={onHome}
-        className="mt-2 font-medium text-link hover:text-link-pressed"
+        className="mt-2 rounded-tag font-medium text-link hover:text-link-pressed focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         {t('goHome')}
       </button>

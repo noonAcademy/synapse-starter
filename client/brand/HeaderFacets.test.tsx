@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { facetPolygonPoints, HeaderFacets } from './HeaderFacets';
+import { forgetPreferenceMemory, setLanguage } from './preferences';
+
+afterEach(() => {
+  setLanguage('en');
+  forgetPreferenceMemory();
+});
 
 describe('<HeaderFacets />', () => {
   it('mirrors the geometry without changing its tones', () => {
@@ -19,5 +25,11 @@ describe('<HeaderFacets />', () => {
     expect(
       [...container.querySelectorAll('polygon')].map((node) => node.getAttribute('fill')),
     ).toEqual(['var(--color-facet-c)', 'var(--color-facet-b)', 'var(--color-facet-a)']);
+  });
+
+  it('can pin direction for a fixed-LTR surface independently of saved language', () => {
+    setLanguage('ar');
+    const { container } = render(<HeaderFacets direction="ltr" />);
+    expect(container.querySelector('polygon')?.getAttribute('points')).toBe('0,0 700,0 0,100');
   });
 });

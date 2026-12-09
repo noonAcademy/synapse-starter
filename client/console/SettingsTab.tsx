@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Card, Pill, SectionHeading } from '../ui';
+import { Card, ErrorState, Pill, SectionHeading, Skeleton } from '../ui';
 import { type LoadState, useJson } from '../useJson';
 
 // Mirrors server/overview.ts OverviewProjection (served by /__synapse/overview).
@@ -52,11 +52,14 @@ function DeploymentSettings({
   overview: LoadState<Overview>;
 }) {
   if (setup.status === 'loading') {
-    return <p className="text-sm text-slate-500">Loading your deployment config…</p>;
+    return <Skeleton label="Loading your deployment config" />;
   }
   if (setup.status === 'error') {
     return (
-      <p className="text-sm text-rose-600">Couldn't load your deployment config: {setup.message}</p>
+      <ErrorState
+        message={`Couldn't load your deployment config: ${setup.message}`}
+        onRetry={setup.retry}
+      />
     );
   }
 
@@ -75,7 +78,7 @@ function DeploymentSettings({
     return (
       <Card>
         <Pill tone="neutral">Unknown</Pill>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-ink-muted">
           This app's server doesn't report deployment config yet. Upgrade the kit, or check{' '}
           <code className="font-mono text-xs">APP_OAUTH_REDIRECT_URI</code> and{' '}
           <code className="font-mono text-xs">APP_SESSION_SECRET</code> in Replit's{' '}
@@ -93,7 +96,7 @@ function DeploymentSettings({
         ) : (
           <Pill tone="warn">Needed before you deploy</Pill>
         )}
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-ink-muted">
           {deploy?.ready ? (
             <>
               A deployment will put your app behind Noon's own login, for Noon staff only. This
@@ -106,15 +109,15 @@ function DeploymentSettings({
               A deployment <strong>fails closed</strong> while these are unset: every request gets a
               503 instead of your app. Add them in Replit's <strong>Secrets</strong> pane, then
               register the same callback URL in the Citadel portal (
-              <code className="font-mono text-xs">{portalBase}/portal/replit-apps</code> → your app
-              → redirect URI).
+              <code className="break-all font-mono text-xs">{portalBase}/portal/replit-apps</code> →
+              your app → redirect URI).
             </>
           )}
         </p>
       </Card>
 
       {missingShared.length > 0 && (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink-muted">
           Sign-in also needs {missingShared.join(' and ')}, which the login flow signs its Citadel
           calls with — see the connection details above, and Home's first check.
         </p>
@@ -133,10 +136,15 @@ function DeploymentSettings({
 
 function ConnectionSettings({ overview }: { overview: LoadState<Overview> }) {
   if (overview.status === 'loading') {
-    return <p className="text-sm text-slate-500">Loading your connection…</p>;
+    return <Skeleton label="Loading your connection" />;
   }
   if (overview.status === 'error') {
-    return <p className="text-sm text-rose-600">Couldn't load your settings: {overview.message}</p>;
+    return (
+      <ErrorState
+        message={`Couldn't load your settings: ${overview.message}`}
+        onRetry={overview.retry}
+      />
+    );
   }
 
   const o = overview.data;
@@ -148,7 +156,7 @@ function ConnectionSettings({ overview }: { overview: LoadState<Overview> }) {
         ) : (
           <Pill tone="warn">Setup needed</Pill>
         )}
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-ink-muted">
           {o.connection.ok ? (
             o.connection.detail
           ) : o.configured ? (
@@ -162,15 +170,15 @@ function ConnectionSettings({ overview }: { overview: LoadState<Overview> }) {
             </>
           )}
         </p>
-        {o.configError && <p className="mt-1 text-sm text-slate-500">{o.configError}</p>}
+        {o.configError && <p className="mt-1 text-sm text-ink-muted">{o.configError}</p>}
       </Card>
 
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="App ID">
           {o.appId ? (
-            <span className="font-mono text-xs">{o.appId}</span>
+            <span className="break-all font-mono text-xs">{o.appId}</span>
           ) : (
-            <span className="text-slate-400">not set</span>
+            <span className="text-ink-muted">not set</span>
           )}
         </Field>
         <Field label="Citadel base URL">
@@ -183,9 +191,9 @@ function ConnectionSettings({ overview }: { overview: LoadState<Overview> }) {
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-slate-200 px-3 py-2">
-      <dt className="text-xs font-medium text-slate-500">{label}</dt>
-      <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
+    <div className="rounded-tile border border-line bg-card px-3 py-2 shadow-raised">
+      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
+      <dd className="mt-0.5 text-sm text-ink">{children}</dd>
     </div>
   );
 }

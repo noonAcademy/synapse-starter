@@ -59,6 +59,8 @@
   --noon-primary-strong: #1ea473;
   --noon-on-primary: #16181d;
   --noon-primary-ink: #17754e;
+  --noon-accent: #17754e;
+  --noon-on-accent: #ffffff;
   --noon-link: #2d6ac1;
   --noon-link-pressed: #174d91;
   --noon-ai: #6d58bb;
@@ -112,6 +114,8 @@
   --noon-primary-strong: #83e0be;
   --noon-on-primary: #16181d;
   --noon-primary-ink: #5fd3a8;
+  --noon-accent: #5fd3a8;
+  --noon-on-accent: #16181d;
   --noon-link: #85b3f7;
   --noon-link-pressed: #b4d0fa;
   --noon-ai: #b0a4f8;
@@ -166,6 +170,8 @@
     --noon-primary-strong: #83e0be;
     --noon-on-primary: #16181d;
     --noon-primary-ink: #5fd3a8;
+    --noon-accent: #5fd3a8;
+    --noon-on-accent: #16181d;
     --noon-link: #85b3f7;
     --noon-link-pressed: #b4d0fa;
     --noon-ai: #b0a4f8;
@@ -219,8 +225,8 @@
   --color-ink: var(--noon-ink);
   --color-ink-muted: var(--noon-ink-muted);
   --color-ink-faint: var(--noon-ink-faint);
-  --color-accent: var(--noon-primary-ink); /* compatibility alias */
-  --color-on-accent: var(--noon-on-primary);
+  --color-accent: var(--noon-accent); /* compatibility alias */
+  --color-on-accent: var(--noon-on-accent);
   --color-link: var(--noon-link);
   --color-link-pressed: var(--noon-link-pressed);
   --color-ai: var(--noon-ai);
@@ -309,8 +315,17 @@
   --noon-primary-strong: #1ea473;
   --noon-on-primary: #16181d;
   --noon-primary-ink: #17754e;
+  --noon-accent: #17754e;
+  --noon-on-accent: #ffffff;
   --noon-link: #2d6ac1;
   --noon-link-pressed: #174d91;
+  --noon-ai: #6d58bb;
+  --noon-ai-surface: #efeefe;
+  --noon-next-surface: #f4e4da;
+  --noon-next-mark: #ac583c;
+  --noon-next-ink: #8d4128;
+  --noon-info: #2d6ac1;
+  --noon-info-surface: #eaf2fe;
   --noon-success: #1b7f54;
   --noon-success-ink: #166b47;
   --noon-success-surface: #eaf6ef;
@@ -320,11 +335,23 @@
   --noon-danger: #b32e2f;
   --noon-danger-ink: #9e2728;
   --noon-danger-surface: #faebea;
+  --noon-disabled: #ededeb;
+  --noon-facet-a: #f7f5f2;
+  --noon-facet-b: #f5f2ee;
+  --noon-facet-c: #f2efea;
+  --noon-chart-1: #2d6ac1;
+  --noon-chart-2: #a54f10;
+  --noon-chart-3: #96486f;
+  --noon-chart-4: #6d58bb;
+  --noon-chart-5: #60722d;
+  --noon-chart-6: #17754e;
   --noon-shadow-card:
     0 0 0 1px rgba(38, 40, 46, 0.06), 0 1px 2px rgba(20, 24, 32, 0.04),
     0 8px 20px -16px rgba(30, 42, 64, 0.18);
   --noon-shadow-raised:
     inset 0 1px 0 #ffffff, 0 0 0 1px rgba(38, 40, 46, 0.043), 0 1px 2px rgba(20, 24, 32, 0.05);
+  --noon-shadow-overlay: 0 30px 60px -20px rgba(0, 0, 0, 0.4);
+  --noon-logo-ink: #151515;
   /* Rebind the public semantic variables here as well. A clone may override either the
      --noon-* inputs or Tailwind's --color-* outputs at :root; neither may recolour the console. */
   --color-primary: var(--noon-primary);
@@ -341,10 +368,17 @@
   --color-ink: var(--noon-ink);
   --color-ink-muted: var(--noon-ink-muted);
   --color-ink-faint: var(--noon-ink-faint);
-  --color-accent: var(--noon-primary-ink);
-  --color-on-accent: var(--noon-on-primary);
+  --color-accent: var(--noon-accent);
+  --color-on-accent: var(--noon-on-accent);
   --color-link: var(--noon-link);
   --color-link-pressed: var(--noon-link-pressed);
+  --color-ai: var(--noon-ai);
+  --color-ai-surface: var(--noon-ai-surface);
+  --color-next-surface: var(--noon-next-surface);
+  --color-next-mark: var(--noon-next-mark);
+  --color-next-ink: var(--noon-next-ink);
+  --color-info: var(--noon-info);
+  --color-info-surface: var(--noon-info-surface);
   --color-success: var(--noon-success);
   --color-success-ink: var(--noon-success-ink);
   --color-success-surface: var(--noon-success-surface);
@@ -354,8 +388,21 @@
   --color-danger: var(--noon-danger);
   --color-danger-ink: var(--noon-danger-ink);
   --color-danger-surface: var(--noon-danger-surface);
+  --color-disabled: var(--noon-disabled);
+  --color-facet-a: var(--noon-facet-a);
+  --color-facet-b: var(--noon-facet-b);
+  --color-facet-c: var(--noon-facet-c);
+  --color-logo-ink: var(--noon-logo-ink);
+  --color-logo-smile: #151515;
+  --color-chart-1: var(--noon-chart-1);
+  --color-chart-2: var(--noon-chart-2);
+  --color-chart-3: var(--noon-chart-3);
+  --color-chart-4: var(--noon-chart-4);
+  --color-chart-5: var(--noon-chart-5);
+  --color-chart-6: var(--noon-chart-6);
   --shadow-card: var(--noon-shadow-card);
   --shadow-raised: var(--noon-shadow-raised);
+  --shadow-overlay: var(--noon-shadow-overlay);
   --radius-card: 1.375rem;
   --radius-panel: 1.375rem;
   --radius-sheet: 1.5rem;

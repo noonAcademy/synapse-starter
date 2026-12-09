@@ -49,7 +49,7 @@ export function LoginScreen() {
 
           <a
             href="/auth/login"
-            className="flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-body font-semibold text-on-primary transition-colors hover:bg-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-body font-semibold text-on-primary transition-colors hover:bg-primary-strong focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {t('signInButton')}
           </a>
