@@ -50,7 +50,7 @@ const SERIES_TOKENS = [
 // back to when getComputedStyle has nothing yet. Each line carries `theme-tokens-ignore` so
 // scripts/check-theme-tokens.ts allows it and the exception stays visible in review. Do NOT copy
 // this pattern into a page: pages use token utilities.
-const FALLBACK_SERIES = ['#b75c38', '#3a2318', '#647067', '#c08055', '#6b6152', '#848f86']; // theme-tokens-ignore
+const FALLBACK_SERIES = ['#2d6ac1', '#a54f10', '#96486f', '#6d58bb', '#60722d', '#17754e']; // theme-tokens-ignore
 
 interface Palette {
   series: string[];
@@ -62,10 +62,10 @@ interface Palette {
 
 const FALLBACK_PALETTE: Palette = {
   series: FALLBACK_SERIES,
-  ink: '#3a2318', // theme-tokens-ignore
-  inkMuted: '#6b6152', // theme-tokens-ignore
-  line: '#e4d9c7', // theme-tokens-ignore
-  card: '#fdfbf6', // theme-tokens-ignore
+  ink: '#26282e', // theme-tokens-ignore
+  inkMuted: 'rgba(38,40,46,0.66)', // theme-tokens-ignore
+  line: 'rgba(38,40,46,0.18)', // theme-tokens-ignore
+  card: '#ffffff', // theme-tokens-ignore
 };
 
 // Recharts needs real color VALUES (it writes them into SVG fill/stroke), not Tailwind classes.

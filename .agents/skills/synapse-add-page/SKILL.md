@@ -30,7 +30,7 @@ You add SQL and React; the transport, cache, and route already exist.
 - **Rows are cached ~1h** (`server/query-cache.ts`), and the lake refreshes ~12h, so rendered data
   can be up to an hour behind a refresh. Don't build UI that assumes live data.
 - **New pages go in the APP's nav** (`nav: true`) **and are styled by the Noon design tokens** —
-  the semantic utilities from `client/brand/noon.css` (`bg-card`, `text-ink`, `rounded-control`,
+  the semantic utilities from `client/brand/noon.css` (`bg-card`, `text-ink`, `rounded-card`,
   `p-card`, …; **synapse-design-system**). Never hardcode colors, radii, or fonts (no `slate-*`,
   no hex): a page that hardcodes drops out of the shared Noon look and out of dark mode.
 - **`/synapse` is frozen scaffolding — never add views there.** That page

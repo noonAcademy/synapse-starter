@@ -25,6 +25,71 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 
 ---
 
+## 2026.12.09 — Proven Routes design foundation
+
+### What changed
+
+Synapse now starts from the shared Proven Routes system used by Noon's student and teacher
+experiences: semantic light/dark roles, Noon-green primary actions, dedicated Next/Terracotta
+roles, IBM Plex Sans Arabic throughout, intent-specific radii, layered shadows, header facets and
+an accessible categorical chart palette. The previous display-font and shadowless conventions
+are no longer active. Source values are pinned to `noon2-frontend`
+`7eb0e0af14f66563d34900b558cb68d134c89fe5`.
+
+The design skill and screen guide teach the new system, including Lucide for functional UI only.
+The console gets an isolation scope which rebinds both the input (`--noon-*`) and public
+(`--color-*` / `--shadow-*`) variables, so an app override cannot recolour the builder console.
+
+### Why a clone should care
+
+Fresh apps use the current Noon visual language. An existing clone may adopt it without rewriting
+builder pages because the stable semantic utilities remain, or preserve its current app palette
+in `theme.css`. The Synapse-owned `/synapse` scaffolding and chart block update safely; changes to
+the builder-owned shell, login and home examples require the builder's approval.
+
+### Recipe
+
+1. Ask the builder whether to adopt Proven Routes or preserve the current shipped-app look. If
+   preserving it and no saved branch-point copy exists, save the branch-point versions of
+   `client/brand/noon.css` and `client/app/theme.css` as `.synapse-noon-old.css.local` and
+   `.synapse-theme-old.css.local`. Skip this save when those files already exist.
+2. Copy these Synapse-owned paths from current template `main` when they differ:
+
+   ```bash
+   for f in client/brand/noon.css client/brand/HeaderFacets.tsx \
+     client/app/blocks/ChartBlock.tsx client/app/blocks/ChartBlock.test.tsx \
+     client/app/pages/synapse.tsx scripts/brand-icons.ts scripts/brand-icons.test.ts \
+     scripts/brand-tokens.test.ts scripts/check-theme-tokens.ts \
+     scripts/check-theme-tokens.test.ts .agents/skills/synapse-design-system/SKILL.md \
+     .agents/skills/synapse-design-system/brand.md .agents/skills/synapse-plan-first/SKILL.md \
+     .agents/skills/synapse-arabic-rtl/SKILL.md .agents/skills/synapse-add-page/SKILL.md \
+     .agents/skills/synapse-chart/SKILL.md AGENTS.md; do
+     cp "<template>/$f" "$f"
+   done
+   ```
+
+3. Guided edit for shared `client/app/theme.css`: preserve all builder additions. If adopting
+   Proven Routes, keep the brand import and set the default `--app-face` to `#5fd3a8` only when
+   it still has the old template default. If preserving the old look, copy the old palette and
+   shape declarations from the saved branch-point files beneath the import in the same selectors.
+   In both cases, leave a builder-chosen face colour unchanged.
+4. Builder-owned fresh-template examples are optional app work, never an upgrade overwrite. With
+   approval, follow current template versions of `client/brand/Toggles.tsx`,
+   `client/app/AppShell.tsx`, `client/app/LoginScreen.tsx`, `client/app/ui.tsx` and
+   `client/app/pages/home.tsx` to adopt the facets, intent-specific shapes and new roles. Do not
+   edit a clone's existing `SPEC.md`; record the chosen look there only as normal builder work.
+5. Delete the two `.local` saves only after the chosen app look passes `npm run check:theme`.
+
+### Verify
+
+- `npm run verify` and `npm run build` pass.
+- In light and dark, `--color-primary` is Noon green, Next uses its own tint/mark/text roles, and
+  `font-display` resolves to IBM Plex Sans Arabic.
+- Override both `--noon-primary` and `--color-primary` in `theme.css`; the shipped app follows the
+  override, while computed styles inside `.synapse-console` remain the base green.
+- App pages still switch English/Arabic and light/dark, charts keep labels/tables, and facets
+  mirror in RTL without receiving pointer or accessibility focus.
+
 ## 2026.11.24.6 — Noon's Ink & Light brand as the default look, and freedom to change it
 
 ### What changed

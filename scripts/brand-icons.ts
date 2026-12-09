@@ -10,7 +10,7 @@ export const FACE = { cx: 96.2618, cy: 28.7261, r: 27.9886 };
 export const SMILE_PATH =
   'M96.0642 40.1616C104.661 48.4605 118.8 48.4605 127.396 40.1616C128.753 38.8158 126.491 37.1336 125.36 38.3672C117.895 45.6568 105.792 45.6568 98.2133 38.3672C96.9691 37.1336 94.7069 38.8158 96.0642 40.1616Z';
 export const SMILE_COLOR = '#151515';
-export const DEFAULT_FACE = '#64d8ae';
+export const DEFAULT_FACE = '#5fd3a8';
 // The square box around the face and the end of the smile, shared by every mark rendering.
 export const MARK_VIEWBOX = { x: 66.5, y: -3.3, size: 64 };
 
@@ -216,7 +216,7 @@ export interface BrandIcon {
 }
 
 // Page colour of the light theme, used behind the apple-touch-icon (iOS fills transparency black).
-const TILE_BACKGROUND = '#f8f5ef';
+const TILE_BACKGROUND = '#f8f8f7';
 
 export function brandIcons(face: string): BrandIcon[] {
   const png = (size: number, background?: string) =>

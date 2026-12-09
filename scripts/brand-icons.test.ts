@@ -23,7 +23,7 @@ describe('faceFromThemeCss', () => {
 
   it('uses the last declaration across :root blocks, as CSS does', () => {
     expect(faceFromThemeCss(':root {} :root { --app-face: #5fa0e0; }')).toBe('#5fa0e0');
-    expect(faceFromThemeCss(':root { --app-face: #64d8ae; --app-face: #ffffff; }')).toBe('#ffffff');
+    expect(faceFromThemeCss(':root { --app-face: #5fd3a8; --app-face: #ffffff; }')).toBe('#ffffff');
   });
 
   it('falls back to the Noon green when the value is missing or not a hex colour', () => {

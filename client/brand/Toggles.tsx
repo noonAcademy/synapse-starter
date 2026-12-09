@@ -5,7 +5,7 @@ import { setThemeChoice, systemTheme, useResolvedTheme } from './preferences';
 // Both remember the choice in this browser (client/brand/preferences.ts).
 
 const CONTROL =
-  'inline-flex h-11 min-w-11 items-center justify-center rounded-control border border-line px-2 text-body font-medium text-ink-muted transition-colors hover:text-ink';
+  'inline-flex h-10 min-w-10 items-center justify-center rounded-button border border-line bg-card px-2 text-body font-medium text-ink-muted shadow-raised transition-colors hover:border-primary hover:text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40';
 
 export function ThemeToggle() {
   const theme = useResolvedTheme();

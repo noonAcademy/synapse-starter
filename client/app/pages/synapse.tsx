@@ -85,7 +85,7 @@ function StatusCard({ overview }: { overview: LoadState<Overview> }) {
             <div className="flex flex-wrap justify-between gap-x-6 gap-y-1">
               <dt className="text-ink-muted">Connection</dt>
               <dd
-                className={`font-medium ${overview.data.connection.ok ? 'text-success' : 'text-warning'}`}
+                className={`font-medium ${overview.data.connection.ok ? 'text-success-ink' : 'text-warning-ink'}`}
               >
                 {overview.data.connection.ok ? 'Connected' : 'Not connected'}
               </dd>
@@ -102,7 +102,7 @@ function StatusCard({ overview }: { overview: LoadState<Overview> }) {
               pins this href, and an upgrade may not edit it. */}
           <a
             href="/?surface=console"
-            className="mt-4 inline-flex items-center gap-1 text-body font-medium text-accent hover:underline"
+            className="mt-4 inline-flex items-center gap-1 text-body font-medium text-link hover:text-link-pressed"
           >
             Open the builder console
           </a>

@@ -49,7 +49,7 @@ export function LoginScreen() {
 
           <a
             href="/auth/login"
-            className="flex min-h-[44px] w-full items-center justify-center rounded-control bg-primary px-4 text-body font-medium text-on-primary hover:bg-primary-strong"
+            className="flex h-10 w-full items-center justify-center rounded-button bg-primary px-4 text-body font-semibold text-on-primary transition-colors hover:bg-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             {t('signInButton')}
           </a>
@@ -58,7 +58,7 @@ export function LoginScreen() {
           {error && (
             <p
               role="alert"
-              className="mt-4 rounded-control bg-danger-surface px-3 py-2 text-body text-danger"
+              className="mt-4 rounded-tile border border-danger/30 bg-danger-surface px-3 py-2 text-body text-danger-ink"
             >
               {t(error)}
             </p>
