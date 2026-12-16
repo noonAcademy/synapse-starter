@@ -174,6 +174,9 @@ describe('runRead — Metrics Hub verified columns', () => {
     };
     const client: AthenaQueryClient = {
       athenaQuery: async () => {
+        // Let the lookup resolve with the mark first, so the test tells the array it
+        // returned apart from the list as it is once the rows are ready.
+        await new Promise((resolve) => setTimeout(resolve, 0));
         list = []; // the list went stale while Athena answered
         return { columns: Object.keys(rows[0] ?? {}), rows };
       },
