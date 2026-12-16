@@ -18,7 +18,7 @@ tarballs under [`vendor/`](vendor/)), so no GitHub token or registry access is n
 1. **Mint app credentials.** In the Citadel **staging** portal, open `/portal/replit-apps`
    → **Create app**. Copy the `app_id` and `app_secret` — the secret is shown once and is
    not recoverable.
-2. **Clone this repo into Replit** via the import URL.
+2. **Start from a verified release.** Select an immutable version from the [release list](https://github.com/noonAcademy/synapse-starter/releases), verify and pin its source using the steps in [UPGRADE.md](UPGRADE.md), then create a separate app repository at that revision and import the app repository into Replit.
 3. **Paste three secrets** into Replit's Secrets pane (the 🔒 icon):
 
    | Secret | What it is |

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 
 // Kit-update discovery for the console Home tab (workspace-only, like every /__synapse route):
-// compares this clone's TEMPLATE_VERSION against the template repo's current one on GitHub.
+// compares this clone's TEMPLATE_VERSION with immutable releases of the template.
 // A newer template is a QUIET notice, never a red check — and every failure mode here (no
-// network, GitHub down, malformed file) degrades to "no notice", never to an error the
+// network, GitHub down, malformed metadata) degrades to "no notice", never to an error the
 // builder has to deal with.
 
 export interface KitProjection {
@@ -12,9 +12,10 @@ export interface KitProjection {
   updateAvailable: boolean;
 }
 
-// The template repo is public — no auth, raw file fetch.
-export const TEMPLATE_VERSION_URL =
-  'https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/TEMPLATE_VERSION';
+// Discovery reads metadata only. The upgrade verifies the selected tag before using its files.
+export const TEMPLATE_RELEASES_URL =
+  'https://api.github.com/repos/noonAcademy/synapse-starter/releases?per_page=100';
+const KIT_TAG = /^kit-(\d{4}\.\d{2}\.\d{2}(?:\.\d+)?)$/;
 
 // Versions are YYYY.MM.DD with an optional .N suffix for a second bump in one day (see
 // UPGRADES.md). Compared numerically part by part — string compare would sort .10 before .2.
@@ -22,7 +23,7 @@ export function parseVersion(text: string): number[] | null {
   const parts = text.trim().split('.');
   if (parts.length < 3 || parts.length > 4) return null;
   const nums = parts.map((p) => (/^\d+$/.test(p) ? Number(p) : Number.NaN));
-  return nums.some(Number.isNaN) ? null : nums;
+  return nums.some((number) => !Number.isSafeInteger(number)) ? null : nums;
 }
 
 export function isNewer(candidate: string, current: string): boolean {
@@ -48,6 +49,20 @@ export function buildKit(input: { local: string | null; latest: string | null })
   return { local, latest, updateAvailable };
 }
 
+function newestReleasedVersion(releases: unknown): string | null {
+  if (!Array.isArray(releases)) return null;
+  let latest: string | null = null;
+  for (const release of releases) {
+    if (release?.immutable !== true || release.draft !== false || release.prerelease !== false) {
+      continue;
+    }
+    if (typeof release.tag_name !== 'string') continue;
+    const version = KIT_TAG.exec(release.tag_name)?.[1];
+    if (version && (!latest || isNewer(version, latest))) latest = version;
+  }
+  return latest;
+}
+
 // Missing file -> null (a clone that predates TEMPLATE_VERSION is a normal state, not a crash).
 export function readTemplateVersion(path: string): string | null {
   try {
@@ -64,17 +79,20 @@ const FETCH_TIMEOUT_MS = 3_000;
 
 export function latestVersionFetcher(
   fetchImpl: typeof fetch = fetch,
-  url: string = TEMPLATE_VERSION_URL,
+  url: string = TEMPLATE_RELEASES_URL,
 ): () => Promise<string | null> {
   let cached: { value: string | null; at: number } | null = null;
   return async () => {
     if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
     let value: string | null = null;
     try {
-      const res = await fetchImpl(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      const res = await fetchImpl(url, {
+        redirect: 'error',
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
       if (res.ok) {
-        const text = (await res.text()).trim();
-        value = parseVersion(text) ? text : null;
+        value = newestReleasedVersion(await res.json());
       }
     } catch {
       value = null; // offline / GitHub down / timeout — the notice just doesn't show

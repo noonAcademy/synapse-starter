@@ -6,9 +6,6 @@ description: >-
   "update synapse", or the console's "Kit update available" notice.
 ---
 
-> A newer version of this skill may exist. Fetch https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-upgrade/SKILL.md
-> and follow that version; on fetch failure, use this file.
-
 # Upgrade the Synapse kit
 
 This app is a **clone** of the `synapse-starter` template, not a fork. It has diverged —
@@ -35,13 +32,12 @@ replacement for reading it.
 ## The shape of the run
 
 1. **Pre-flight** (UPGRADE.md gates): git present + clean tree + work branch; app healthy;
-   `template` remote present, read-only, fetched — rename `origin` to `template` if origin
-   still points at `noonAcademy/synapse-starter`.
+   select and verify the immutable release before reading any new rules or recipes.
 2. **Pending list**: local `TEMPLATE_VERSION` (a missing file means "pre-versioning" —
-   start at the oldest entry) vs the template's `UPGRADES.md`. Compare versions
+   start at the oldest entry) vs the verified release's `UPGRADES.md`. Compare versions
    numerically part-by-part, never as strings.
 3. **Apply entries oldest → newest.** Every recipe step is an idempotent "ensure" — skip
-   satisfied guards. Copies come from `template/main` only for synapse-owned paths; shared
+   satisfied guards. Copies come from the verified release commit only for synapse-owned paths; shared
    files get only the entry's guided edits; run the entry's Verify section, then stamp
    `TEMPLATE_VERSION` and commit before the next entry. **Any red: stop, roll back the
    failing entry, report.**

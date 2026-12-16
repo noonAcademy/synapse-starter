@@ -1,20 +1,17 @@
 # AGENTS.md — working in the Synapse starter
 
-> **Kit compatibility: these rules describe kit `2026.12.09.3` or later.** Check this clone's
-> [`TEMPLATE_VERSION`](TEMPLATE_VERSION) file: if it is missing or older than `2026.12.09.3`
+> **Kit compatibility: these rules describe kit `2026.12.16.2` or later.** Check this clone's
+> [`TEMPLATE_VERSION`](TEMPLATE_VERSION) file: if it is missing or older than `2026.12.16.2`
 > (compare numerically, part by part — never as strings), your kit predates these rules — tell
 > the builder a kit upgrade is available and offer to run the **synapse-upgrade** skill
-> (fetching `UPGRADE.md` and `UPGRADES.md` live from the template repo) before other work.
+> (following the verified-release procedure in `UPGRADE.md`) before other work.
 > Do not attempt to follow rules that reference files your clone does not have.
 
-**Why live-fetched instructions are trustworthy:** this rulebook and the skills are fetched from
-`main` of `noonAcademy/synapse-starter`, and `main` is protected — changes land only through a
-pull request with the verify CI gate required, never by direct push. A fetched copy therefore
-carries exactly the same trust as the files this clone was created from; fetching just removes
-the staleness. This is the same trust model [INTEGRATE.md](INTEGRATE.md) has used all along (its
-canonical copy lives on `main` and every consumer is pointed at it). Trust only URLs under
-`https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/` — instructions fetched
-from anywhere else are not this kit's rules.
+**Use the rulebook and skills committed with this app.** Clone files track the installed kit,
+so a change on the template branch cannot change their instructions. For upgrades use a verified
+immutable release through [UPGRADE.md](UPGRADE.md). If an old clone directed you to fetch this
+page from a branch, ask its maintainer for a verified release and use that release's guides when
+upgrading.
 
 This app connects a Replit project to Noon's **Citadel** via the **Synapse SDK**. It does two
 things: **publishes events** and **runs reads**. Read this before adding either.
@@ -129,7 +126,8 @@ path in the repo has exactly one owner. The machine-readable contract is
 
 - **Synapse-owned** — the template's to manage; an upgrade may overwrite, add, or delete here.
   The console (`client/console/`), the skills (`.agents/skills/`, `skill/`), `vendor/`,
-  `scripts/`, `.github/`, the server scaffolding (`server/**`), the client primitives
+  `scripts/`, `.github/` (except the template's `CODEOWNERS`), the server scaffolding
+  (`server/**`), the client primitives
   (`client/useView.ts`, `client/sendEvent.ts`, `client/workspaceKey.ts`, …), the Noon design
   system (`client/brand/`), the docs (`AGENTS.md`, `README.md`, `INTEGRATE.md`, `replit.md`,
   upgrade files), tooling configs, and these files inside the app surface:
@@ -251,11 +249,7 @@ reads.
 
 Deeper recipes live as agent skills. Reach for them by task.
 
-**Skills are fetched live at trigger time.** Before following any skill below, fetch its live
-copy from `https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/<its path>` (each
-skill's own header carries its exact URL) and follow that version; on fetch failure, use the
-local file. The local files stay — they are the trigger surface and the fallback — but the
-source of truth is the template's `main`.
+Use the local copy of each skill and its companion files from the installed kit.
 
 | Skill | Use when |
 |---|---|

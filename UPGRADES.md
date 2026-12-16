@@ -12,8 +12,8 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 2. **Versions are `YYYY.MM.DD`**, with a `.N` suffix when one day ships twice
    (`2026.07.16`, then `2026.07.16.2`). Compare versions **numerically, part by part** —
    never as strings (`.10` sorts after `.2`).
-3. **Single hop.** Recipe file copies come from the template's **current `main`** — there are
-   no per-version snapshots. When several entries are pending, their copy steps naturally
+3. **Single hop.** Recipe file copies come from the **same verified release commit**. Older entries
+   that name the template branch use the verified commit instead. When several entries are pending, their copy steps naturally
    converge on the same files; run every entry's *commands and guided edits* in order
    (oldest pending → newest), and let the copies land wherever they land.
 4. **Every step is an "ensure", not a "do".** Recipes are idempotent: each step states its
@@ -26,6 +26,11 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 ---
 
 ## Pending-entry compatibility groups
+
+With a release that uses local guidance, update the guide files and their URL check together
+before applying older recipes. Use the guide copy step in `2026.12.16.2` and keep the clone’s
+installed version until its runtime upgrade completes. Use the current `npm run check:urls`
+for historical live-header and branch-URL assertions. The other entry checks still apply.
 
 Read this section before starting the oldest pending recipe. It is current upgrade metadata, not a
 historical entry: under the single-hop law, a copy in an old recipe lands today's file, and that file
@@ -95,6 +100,30 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    and be cited for each entry. When those checks are green, set `TEMPLATE_VERSION` to
    `2026.12.09.4`, verify that exact value, and run `npm run check:release`. Only then make one
    `kit upgrade: 2026.12.09.4` commit whose report lists every grouped entry.
+
+---
+
+## 2026.12.16.2 — install kit guidance from an immutable release
+
+The rulebook and skills are read from the local kit. Upgrade downloads are pinned to the
+attested commit of a published immutable release. The console discovers new versions only
+from published immutable release metadata.
+
+### Recipe
+
+1. Verify and pin this release using the bootstrap steps in [UPGRADE.md](UPGRADE.md).
+   Keep that same commit for all remaining steps.
+2. Ensure `AGENTS.md`, `replit.md`, `UPGRADE.md`, `UPGRADES.md`, `RELEASING.md`,
+   `README.md`, `INTEGRATE.md`, `MIGRATE-SYNC.md`, `skill/SKILL.md`, and each local skill guide shipped by the
+   release match it. Keep any builder-authored guides and ownership exceptions. In the
+   installed ownership map, add the exact `.github/CODEOWNERS` builder-owned exception
+   if absent and keep the rest of the clone's ownership entries.
+3. Ensure `scripts/check-live-urls.ts`, `scripts/check-live-urls.test.ts`,
+   `scripts/verify-kit-release.ts`, `scripts/verify-kit-release.test.ts`, `server/kit.ts`,
+   and `server/kit.test.ts` match the pinned release. Do not copy the template's
+   `.github/CODEOWNERS` into a clone.
+4. Run `npm run verify` and make sure the local rulebook and skill links work.
+   Verify that the console only offers updates published as immutable releases.
 
 ---
 

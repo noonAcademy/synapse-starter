@@ -18,7 +18,7 @@ The old guide's canonical layout puts all Athena transport in **`server/athena.t
 
 ### 1.1 Install the SDK (runtime deps only)
 
-Copy the three `@noonacademy/*` tarballs from the `synapse-starter` repo's `vendor/` into this app's `vendor/`, then add each one to **both** `dependencies` and `overrides` with identical `file:` specs (pnpm: `pnpm.overrides`). Full recipe and rationale: **Gate 4** of [`INTEGRATE.md`](./INTEGRATE.md). Requires Node ≥ 20.
+Copy the three `@noonacademy/*` tarballs from a verified immutable kit release into this app's `vendor/`, then add each one to **both** `dependencies` and `overrides` with identical `file:` specs (pnpm: `pnpm.overrides`). Gate 4 of [`INTEGRATE.md`](./INTEGRATE.md) explains how to verify and pin the release. Requires Node ≥ 20.
 
 No `.npmrc`, no registry, no `GITHUB_TOKEN` — `env -u GITHUB_TOKEN npm install` must succeed, and `grep npm.pkg.github.com package-lock.json` must print nothing. Install **runtime deps only** — Replit's package firewall blocks CVE-flagged dev dependencies.
 

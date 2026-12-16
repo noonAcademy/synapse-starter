@@ -59,11 +59,22 @@ describe('buildKit', () => {
 });
 
 describe('latestVersionFetcher', () => {
-  it('returns the trimmed version and caches it', async () => {
-    const fetchImpl = vi.fn(async () => ({ ok: true, text: async () => '2026.07.22\n' }));
+  it('returns and caches the highest immutable stable version', async () => {
+    const stable = { immutable: true, draft: false, prerelease: false };
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => [
+        { ...stable, tag_name: 'kit-2026.07.22.2' },
+        { ...stable, tag_name: 'kit-2026.07.22.10' },
+        { ...stable, tag_name: 'kit-2026.08.01', draft: true },
+        { ...stable, tag_name: 'kit-2026.08.02', prerelease: true },
+        { ...stable, tag_name: 'kit-2026.08.03', immutable: false },
+        { ...stable, tag_name: 'other-release' },
+      ],
+    }));
     const latest = latestVersionFetcher(fetchImpl as unknown as typeof fetch, 'https://x/');
-    expect(await latest()).toBe('2026.07.22');
-    expect(await latest()).toBe('2026.07.22');
+    expect(await latest()).toBe('2026.07.22.10');
+    expect(await latest()).toBe('2026.07.22.10');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
@@ -72,8 +83,9 @@ describe('latestVersionFetcher', () => {
       async () => {
         throw new Error('offline');
       },
-      async () => ({ ok: false, text: async () => '' }),
-      async () => ({ ok: true, text: async () => 'Not Found' }),
+      async () => ({ ok: false, json: async () => [] }),
+      async () => ({ ok: true, json: async () => 'Not Found' }),
+      async () => ({ ok: true, json: async () => [] }),
     ]) {
       const latest = latestVersionFetcher(impl as unknown as typeof fetch, 'https://x/');
       expect(await latest()).toBeNull();

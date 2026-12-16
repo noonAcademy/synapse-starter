@@ -62,7 +62,7 @@ Do not write integration code until every gate passes. (Job 0 writes no code, so
 
   The signed string is `` `${timestamp}.${pathAndSearch}.${rawBody}` `` — path **including query string**, and an empty string `""` as body for GET.
 
-- [ ] **Gate 4 — Install path (tokenless by default).** The three `@noonacademy/*` packages ship as committed tarballs in the `synapse-starter` repo under [`vendor/`](./vendor/). Copy them into this app and depend on them by path — **no `.npmrc`, no registry, no `GITHUB_TOKEN`**:
+- [ ] **Gate 4 — Install path (tokenless by default).** The three `@noonacademy/*` packages ship as committed tarballs in [`vendor/`](./vendor/). Verify and pin a published immutable kit release in a disposable checkout using the release verification steps in [UPGRADE.md](./UPGRADE.md), then copy its tarballs into this app and depend on them by path. **No `.npmrc`, npm registry credentials or `GITHUB_TOKEN` are needed for installation.**
 
   ```bash
   mkdir -p vendor

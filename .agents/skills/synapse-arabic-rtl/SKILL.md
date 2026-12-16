@@ -7,9 +7,6 @@ description: >-
   Arabic, RTL or bilingual, or when an RTL layout looks wrong.
 ---
 
-> A newer version of this skill may exist. Fetch https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-arabic-rtl/SKILL.md
-> and follow that version; on fetch failure, use this file.
-
 # Arabic-first apps
 
 Most of Noon's users read Arabic. An app built LTR-first and flipped at the end is obvious to
