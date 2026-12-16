@@ -25,6 +25,8 @@ const en = {
   chartMissingColumns:
     "This chart is set up to show {columns}, which this data doesn't have. Check the column names in the chart's settings.",
   showNumbers: 'Show the numbers',
+  verified: 'Verified',
+  verifiedTitle: 'Verified in the Metrics Hub: {metrics}',
   updated: 'Updated {time}',
   truncated: 'Showing the first {count} rows.',
   appPages: 'App pages',
@@ -66,6 +68,8 @@ export const STARTER_STRINGS: { en: Record<StarterKey, string>; ar: Record<Start
     chartMissingColumns:
       'هذا الرسم البياني مُعدّ لعرض {columns}، وهذه البيانات لا تحتوي عليها. تحقّق من أسماء الأعمدة في إعدادات الرسم البياني.',
     showNumbers: 'عرض الأرقام',
+    verified: 'موثّق',
+    verifiedTitle: 'موثّق في مركز المقاييس: {metrics}',
     updated: 'آخر تحديث {time}',
     truncated: 'تُعرض الصفوف الأولى فقط ({count}).',
     appPages: 'صفحات التطبيق',
