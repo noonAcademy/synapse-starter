@@ -99,14 +99,17 @@ describe('runRead — Metrics Hub verified columns', () => {
     forRead: MetricsHubLookup['forRead'],
     known: VerifiedColumn[] = [],
   ): MetricsHubLookup & { reads: string[] } {
+    // Like the real lookup: a good answer becomes the list known() serves.
     const reads: string[] = [];
+    let current = known;
     return {
       reads,
-      forRead: (read) => {
+      forRead: async (read) => {
         reads.push(read);
-        return forRead(read);
+        current = await forRead(read);
+        return current;
       },
-      known: () => known,
+      known: () => current,
     };
   }
 
@@ -161,6 +164,23 @@ describe('runRead — Metrics Hub verified columns', () => {
     });
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(result?.verified).toHaveLength(1);
+  });
+
+  it('drops a mark that expired or was cleared while the rows ran', async () => {
+    let list: VerifiedColumn[] = [{ column: 'course_count', metric: 'Active courses', url: CARD }];
+    const hub: MetricsHubLookup = {
+      forRead: async () => list,
+      known: () => list,
+    };
+    const client: AthenaQueryClient = {
+      athenaQuery: async () => {
+        list = []; // the list went stale while Athena answered
+        return { columns: Object.keys(rows[0] ?? {}), rows };
+      },
+    };
+    const result = await runRead(client, EXAMPLE, { cache: createQueryCache(), verified: hub });
+    expect(result?.rows).toHaveLength(1);
+    expect(result?.verified).toEqual([]);
   });
 
   it('is empty when Citadel is not configured or the read failed', async () => {

@@ -112,13 +112,19 @@ export async function runRead(
     const { value, fetchedAt, cached } = await cache.get(query.name, () =>
       runAthenaQuery(client, query.sql, query.maxRows, readContext(query)),
     );
-    const verified = await settleWithin(pendingVerified, VERIFIED_GRACE_MS, () => {
-      try {
-        return hub.known(query.name);
-      } catch {
-        return [];
-      }
-    });
+    // The lookup is only a signal that a fresh list may have arrived. The marks come from the
+    // list as it is now, so one that expired or was cleared while the rows ran is dropped.
+    await settleWithin(
+      pendingVerified.then(() => undefined),
+      VERIFIED_GRACE_MS,
+      () => undefined,
+    );
+    let verified: VerifiedColumn[];
+    try {
+      verified = hub.known(query.name);
+    } catch {
+      verified = [];
+    }
     return {
       ...base,
       columns: value.columns,

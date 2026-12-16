@@ -44,7 +44,8 @@ looking like one app.
   Metrics Hub and the read's query matches the verified definition, `<ChartBlock>` shows a small
   "Verified" link to the metric's card beside the title (kit `2026.12.16`; older kits have no
   mark). Don't remove it, restyle it, or draw your own badge on a chart Citadel hasn't listed. No
-  mark means the metric isn't verified in the Metrics Hub, not that the number is wrong.
+  mark means verification isn't confirmed for this chart and read, not that the metric is
+  unverified or that the number is wrong.
   Verification happens in Citadel, never in the app.
 
 ## Pick the form from the shape of the data
