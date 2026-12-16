@@ -65,30 +65,53 @@ When in doubt about a path: it's builder-owned. Skip it and flag it in the repor
 
   If the installed kit has the verifier, run
   `npx --no-install tsx scripts/verify-kit-release.ts <version>` from the clone root and use
-  its output as `KIT_COMMIT`. Set that variable to the recorded full hash in each new shell. If verification fails, stop. For an older clone without the verifier,
-  use these equivalent checks with the selected release's numeric version:
-
-  ```sh
-  kit_version=2026.12.16.2
-  kit_tag="kit-$kit_version"
-  kit_repo=github.com/noonAcademy/synapse-starter
-  immutable=$(gh api --hostname github.com "repos/noonAcademy/synapse-starter/releases/tags/$kit_tag" \
-    --jq '.immutable == true and .draft == false and .prerelease == false') &&
-  test "$immutable" = true &&
-  attested=$(gh release verify "$kit_tag" --repo "$kit_repo" --format json \
-    --jq '.verificationResult.statement.subject[] | select(.name == null or .name == "") | .digest | .sha1 // .sha256') &&
-  git fetch --no-tags "https://$kit_repo.git" "refs/tags/$kit_tag" &&
-  fetched=$(git rev-parse --verify FETCH_HEAD) &&
-  KIT_COMMIT=$(git rev-parse --verify "${fetched}^{commit}") &&
-  { test "$attested" = "$fetched" || test "$attested" = "$KIT_COMMIT"; } &&
-  test "$(git show "${KIT_COMMIT:?}:TEMPLATE_VERSION")" = "$kit_version"
-  ```
+  its output as `KIT_COMMIT`. For an older clone without the verifier, run the
+  [shell verification commands](#verify-the-release-source) inside the existing clone.
+  Set `KIT_COMMIT` to the recorded full hash in each new shell.
 
   Stop if any step fails, or if the selected version is not newer than the clone's installed kit.
   Fetch and verification do not install or execute kit code. A clone's `origin` should point to
   the builder's repository. If it still points to the template, rename it to `template` before
   upgrading to prevent accidental pushes. You can fetch a release from the canonical URL without
   creating a remote, and an upgrade never pushes to the template.
+
+## Fresh release setup
+
+Use this path to start a new app or copy SDK files into an existing non-Synapse app. Pick a
+published stable kit from the [template releases](https://github.com/noonAcademy/synapse-starter/releases).
+Start in a new local directory and initialize a temporary Git repository:
+
+```sh
+git init synapse-release-check
+cd synapse-release-check
+```
+
+Run the [shell verification commands](#verify-the-release-source) below. They verify the selected
+release without an installed-version comparison. After they pass, run
+`git switch --detach "${KIT_COMMIT:?}"` to check out the verified source. Use that revision to
+create the separate new app repository or copy the SDK files required by your integration.
+
+### Verify the release source
+
+Run these commands from the initialized Git directory with an authenticated GitHub CLI that supports
+`gh release verify`. Set `kit_version` to the numeric version you selected. Stop if any command
+fails. These steps only fetch and verify Git objects.
+
+```sh
+kit_version=2026.12.16.2
+kit_tag="kit-$kit_version"
+kit_repo=github.com/noonAcademy/synapse-starter
+immutable=$(gh api --hostname github.com "repos/noonAcademy/synapse-starter/releases/tags/$kit_tag" \
+  --jq '.immutable == true and .draft == false and .prerelease == false') &&
+test "$immutable" = true &&
+attested=$(gh release verify "$kit_tag" --repo "$kit_repo" --format json \
+  --jq '.verificationResult.statement.subject[] | select(.name == null or .name == "") | .digest | .sha1 // .sha256') &&
+git fetch --no-tags "https://$kit_repo.git" "refs/tags/$kit_tag" &&
+fetched=$(git rev-parse --verify FETCH_HEAD) &&
+KIT_COMMIT=$(git rev-parse --verify "${fetched}^{commit}") &&
+{ test "$attested" = "$fetched" || test "$attested" = "$KIT_COMMIT"; } &&
+test "$(git show "${KIT_COMMIT:?}:TEMPLATE_VERSION")" = "$kit_version"
+```
 
 ## The loop
 

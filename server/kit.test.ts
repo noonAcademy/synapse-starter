@@ -64,6 +64,7 @@ describe('latestVersionFetcher', () => {
     const fetchImpl = vi.fn(async () => ({
       ok: true,
       json: async () => [
+        { ...stable, tag_name: `kit-2026.07.22.${Number.MAX_SAFE_INTEGER + 1}` },
         { ...stable, tag_name: 'kit-2026.07.22.2' },
         { ...stable, tag_name: 'kit-2026.07.22.10' },
         { ...stable, tag_name: 'kit-2026.08.01', draft: true },

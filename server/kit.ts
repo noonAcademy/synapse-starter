@@ -58,7 +58,7 @@ function newestReleasedVersion(releases: unknown): string | null {
     }
     if (typeof release.tag_name !== 'string') continue;
     const version = KIT_TAG.exec(release.tag_name)?.[1];
-    if (version && (!latest || isNewer(version, latest))) latest = version;
+    if (version && parseVersion(version) && (!latest || isNewer(version, latest))) latest = version;
   }
   return latest;
 }
