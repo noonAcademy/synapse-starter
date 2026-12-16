@@ -323,6 +323,10 @@ Login is **rejected** until the app's deployed callback URL is whitelisted. A hu
 
    Response is **nested**: `{ "token": { "accessToken", "refreshToken", "type": "Bearer", "expiresIn" }, "profile": { ... } }`.
 
+   Configure ingress abuse limits on the OAuth endpoints of a public deployment. The starter's
+   signed browser quota separates users behind a proxy. A new browser gets a fresh quota,
+   and process-local counters reset when the app restarts.
+
 3. **Refresh** — HMAC headers again, path signed is `/api/oauth/refresh`:
 
    ```text

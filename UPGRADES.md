@@ -98,6 +98,22 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 
 ---
 
+## 2026.12.16.3 — give each browser its own sign-in quota
+
+OAuth initiation and callback now have independent quotas for a signed browser ID.
+An already-started callback can still use its verified state when the browser ID is
+absent. Logout has no sign-in quota. The limiter tracks each browser in the running
+process and does not depend on forwarded client addresses.
+
+### Recipe
+
+1. Ensure `server/auth-routes.ts` and `server/auth-routes.test.ts` match the release.
+2. Run `npm run verify` and confirm normal sign-in and logout. If the deployment can
+   receive sustained traffic, keep independent abuse limits at the ingress for OAuth.
+   The browser quota isolates users, and a new browser gets a fresh identity.
+
+---
+
 ## 2026.12.16 — keep session and request failures local
 
 Protected deployment requests now require a current Citadel access token. The session

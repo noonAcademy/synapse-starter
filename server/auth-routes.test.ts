@@ -7,6 +7,7 @@ import {
   SESSION_COOKIE_NAME,
   STATE_COOKIE_NAME,
   signSession,
+  signState,
   verifySession,
 } from './endUserSession.js';
 import { buildApp } from './index.js';
@@ -140,6 +141,103 @@ describe('GET /auth/login', () => {
     expect(namedCookie(res.headers['set-cookie'], STATE_COOKIE_NAME)).toBeTruthy();
 
     await close();
+  });
+});
+
+describe('sign-in route quotas', () => {
+  const browserCookieName = 'synapse_signin_client';
+  const readBrowserCookie = async (port: number) => {
+    const result = await request(port, 'GET', '/auth/login');
+    const identity = namedCookie(result.headers['set-cookie'], browserCookieName);
+    expect(result.status).toBe(302);
+    if (!identity) throw new Error('The login route did not issue a browser cookie');
+    return `${browserCookieName}=${identity}`;
+  };
+
+  function callback(port: number, flow: string, browser?: string) {
+    const cookie = `${STATE_COOKIE_NAME}=${signState(SECRET, flow)}`;
+    return request(port, 'GET', `/oauth/callback?code=local-code&state=${flow}`, {
+      headers: { cookie: browser ? `${browser}; ${cookie}` : cookie },
+    });
+  }
+
+  it('isolates OAuth initiation for two browsers on the same connection address', async () => {
+    const { port, close } = await serve(appWith(makeDeps()));
+    try {
+      const first = await readBrowserCookie(port);
+      const second = await readBrowserCookie(port);
+      expect(second).not.toBe(first);
+      for (let count = 0; count < 100; count++) {
+        const result = await request(port, 'GET', '/auth/login', { headers: { cookie: first } });
+        expect(result.status).toBe(302);
+        expect(namedCookie(result.headers['set-cookie'], browserCookieName)).toBeUndefined();
+      }
+      expect(
+        (await request(port, 'GET', '/auth/login', { headers: { cookie: first } })).status,
+      ).toBe(429);
+      expect(
+        (await request(port, 'GET', '/auth/login', { headers: { cookie: second } })).status,
+      ).toBe(302);
+      expect((await callback(port, 'second-flow', second)).headers.location).toBe('/');
+      expect((await callback(port, 'first-flow', first)).headers.location).toBe('/');
+    } finally {
+      await close();
+    }
+  });
+
+  it('keeps OAuth initiation, logout, and other browsers available when a callback quota is full', async () => {
+    const exchange = vi.fn(fakeOAuth().token);
+    const deps = makeDeps({ oauth: fakeOAuth({ token: exchange }) });
+    const { port, close } = await serve(appWith(deps));
+    try {
+      const first = await readBrowserCookie(port);
+      const second = await readBrowserCookie(port);
+      for (let count = 0; count < 100; count++) {
+        expect((await callback(port, `first-flow-${count}`, first)).headers.location).toBe('/');
+      }
+      expect((await callback(port, 'first-flow-limited', first)).status).toBe(429);
+      expect(exchange).toHaveBeenCalledTimes(100);
+      const noState = await request(port, 'GET', '/oauth/callback', { headers: { cookie: first } });
+      expect(noState.headers.location).toBe('/login?error=state');
+      expect(
+        (await request(port, 'GET', '/auth/login', { headers: { cookie: first } })).status,
+      ).toBe(302);
+      expect((await request(port, 'POST', '/logout', { headers: { cookie: first } })).status).toBe(
+        204,
+      );
+      expect((await callback(port, 'second-flow', second)).headers.location).toBe('/');
+      expect((await callback(port, 'already-started-flow')).headers.location).toBe('/');
+    } finally {
+      await close();
+    }
+  });
+
+  it('reissues an expired identifier as a secure, no-cache browser cookie', async () => {
+    const { port, close } = await serve(appWith(makeDeps({ secure: true })));
+    try {
+      const expired = signState(`${SECRET}:signin-client`, 'expired-browser', -15);
+      const result = await request(port, 'GET', '/auth/login', {
+        headers: { cookie: `${browserCookieName}=${expired}` },
+      });
+      const cookie = result.headers['set-cookie']?.find((entry) =>
+        entry.startsWith(browserCookieName),
+      );
+      expect(result.status).toBe(302);
+      expect(result.headers['cache-control']).toBe('no-store');
+      expect(cookie).toContain('Path=/');
+      expect(cookie).toContain('HttpOnly');
+      expect(cookie).toContain('SameSite=Lax');
+      expect(cookie).toContain('Secure');
+      expect(cookie).not.toContain(expired);
+      const issued = cookie?.split(';')[0];
+      if (!issued) throw new Error('The login route did not issue a replacement cookie');
+      const next = await request(port, 'GET', '/auth/login', { headers: { cookie: issued } });
+      expect(next.status).toBe(302);
+      expect(next.headers['ratelimit-limit']).toBe('100');
+      expect(namedCookie(next.headers['set-cookie'], browserCookieName)).toBeUndefined();
+    } finally {
+      await close();
+    }
   });
 });
 
