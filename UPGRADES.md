@@ -32,11 +32,13 @@ historical entry: under the single-hop law, a copy in an old recipe lands today'
 can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group changes
 checkpointing. Entries outside a declared group keep their own verification and commit.
 
-### Proven Routes integrated rollout — `2026.07.16` through `2026.12.09.4`
+### Proven Routes integrated rollout — `2026.07.16` through `2026.12.16`
 
-Activate this group when `2026.12.09.4` is pending and at least one earlier version in this range is
-also pending. Treat every pending entry from the clone's first pending version in this range through
-`2026.12.09.4` as one atomic group. This includes the documented pre-versioning catch-up path.
+Activate this group when `2026.12.16` is pending and a version from `2026.07.16` through
+`2026.12.09.3` is also pending. Treat every pending entry from the clone's first pending version in
+this range through `2026.12.16` as one atomic group. This includes the documented pre-versioning
+catch-up path. A clone with only `2026.12.09.4` and `2026.12.16` pending follows their ordinary
+checkpoints.
 
 Why: the `2026.07.16` catch-up copies current `client/console`, UI and request helpers;
 `2026.08.02.5` copies current `ChartBlock`; `2026.11.17`–`.24.2` copy current console screens; and
@@ -44,6 +46,7 @@ recipes from `2026.11.24.3` onward recopy app blocks, brand and theme tooling. T
 import Lucide, `AsyncState` and UI paths installed by `2026.12.09.3`. They cannot pass an
 intermediate build before that final recipe. The `2026.11.24.6` Ink & Light visual assertions are
 also intentionally replaced by the later Proven Routes choice and asset retirement.
+Earlier recipes also copy the current auth routes, which import a helper installed by `2026.12.16`.
 
 Before the first grouped recipe, ask once whether the builder wants to adopt Proven Routes or keep
 the shipped app's **branch-point effective theme**, and record the answer. If preserving, save the
@@ -70,7 +73,7 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    `theme.css` migration. Its Synapse-owned copy remains an idempotent current-main copy. The final
    choice and saved branch-point files are handled by `2026.12.09`.
 5. Do not verify, change `TEMPLATE_VERSION`, or commit between grouped recipes. After
-   `2026.12.09.4` is applied, run the pending entries' non-version Verify checks oldest → newest.
+   `2026.12.16` is applied, run the pending entries' non-version Verify checks oldest → newest.
    The only superseded artifact assertions are:
    - Defer every intermediate exact `TEMPLATE_VERSION` value (`2026.07.16`, `2026.11.17`,
      `2026.11.23`, `2026.11.24`, or any grouped entry); none is checked or replaced while the
@@ -93,8 +96,8 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 6. Every other functional, security, data, install, boot and ownership check remains required after
    the group is assembled. Repeated identical current commands such as `npm run verify` may run once
    and be cited for each entry. When those checks are green, set `TEMPLATE_VERSION` to
-   `2026.12.09.4`, verify that exact value, and run `npm run check:release`. Only then make one
-   `kit upgrade: 2026.12.09.4` commit whose report lists every grouped entry.
+   `2026.12.16`, verify that exact value, and run `npm run check:release`. Only then make one
+   `kit upgrade: 2026.12.16` commit whose report lists every grouped entry.
 
 ---
 
