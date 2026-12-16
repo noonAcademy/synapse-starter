@@ -40,6 +40,12 @@ looking like one app.
   Only pass `showTable={false}` when the same figures are already on the page.
 - **Never leave a chart unlabelled.** Data is up to ~1h behind a lake that refreshes ~12h.
   `<ChartBlock>` prints "Updated …" — don't strip it. An unlabelled chart implies live.
+- **The "Verified" mark belongs to Citadel.** When a plotted `y` column is verified in Citadel's
+  Metrics Hub and the read's query matches the verified definition, `<ChartBlock>` shows a small
+  "Verified" link to the metric's card beside the title (kit `2026.12.16`; older kits have no
+  mark). Don't remove it, restyle it, or draw your own badge on a chart Citadel hasn't listed. No
+  mark means the metric isn't verified in the Metrics Hub, not that the number is wrong.
+  Verification happens in Citadel, never in the app.
 
 ## Pick the form from the shape of the data
 
