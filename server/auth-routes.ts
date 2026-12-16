@@ -20,7 +20,8 @@ import {
   createCitadelOAuthClient,
   OAuthError,
 } from './oauth.js';
-import { type TokenStore, tokenStore } from './tokenStore.js';
+import { asyncRoute } from './request-errors.js';
+import { type StoredTokens, type TokenStore, tokenStore } from './tokenStore.js';
 
 // Attaches the verified session to the request for downstream handlers. The Express namespace is
 // how @types/express expects Request to be augmented.
@@ -33,6 +34,7 @@ declare global {
 }
 
 const DEFAULT_REFRESH_SKEW_SECONDS = 60;
+const REFRESH_RETRY_DELAY_MS = 5_000;
 
 // Login-failure codes the callback redirects to /login with. LoginScreen owns the user-facing
 // copy; only these fixed codes ever appear in the query string (nothing user-controlled).
@@ -83,11 +85,18 @@ export type RefreshOutcome = 'valid' | 'refreshed' | 'expired' | 'error';
 // just wasteful — the loser's 401 would wrongly kill the session. Concurrent callers share one
 // in-flight refresh per (store, session) instead. Keyed weakly by store so test stores don't leak.
 const inflightRefreshes = new WeakMap<TokenStore, Map<string, Promise<RefreshOutcome>>>();
+const retryAfter = new WeakMap<StoredTokens, number>();
+
+function tokenExpiresAt(tokens: StoredTokens | undefined): number {
+  if (!tokens || !Number.isFinite(tokens.expiresIn) || tokens.expiresIn <= 0) return 0;
+  const expiry = tokens.obtainedAt + tokens.expiresIn * 1000;
+  return Number.isSafeInteger(expiry) ? expiry : 0;
+}
 
 // Rotates the stored Citadel token pair when it's within the skew window of expiry. Returns:
 //   'valid'     — still fresh, no call made
 //   'refreshed' — rotated successfully, tokenStore updated
-//   'expired'   — Citadel rejected the refresh token (401); tokenStore entry cleared, re-auth needed
+//   'expired'   — Citadel refused the grant or the session was ended; re-auth needed
 //   'error'     — transient failure; the pair is left untouched
 export function attemptRefresh(
   deps: Pick<EndUserAuthDeps, 'oauth' | 'tokenStore' | 'refreshSkewSeconds'>,
@@ -116,25 +125,43 @@ async function doAttemptRefresh(
     // No stored token means the session is no longer active (logged out, or dropped on restart).
     return 'expired';
   }
-  const skewMs = (deps.refreshSkewSeconds ?? DEFAULT_REFRESH_SKEW_SECONDS) * 1000;
-  const expiresAtMs = stored.obtainedAt + stored.expiresIn * 1000;
-  if (Date.now() < expiresAtMs - skewMs) {
+  const skewSeconds = Math.min(
+    deps.refreshSkewSeconds ?? DEFAULT_REFRESH_SKEW_SECONDS,
+    stored.expiresIn / 2,
+  );
+  if (Date.now() < tokenExpiresAt(stored) - skewSeconds * 1000) {
     return 'valid';
   }
+  if (Date.now() < (retryAfter.get(stored) ?? 0)) return 'error';
   try {
     const next = await deps.oauth.refresh({ refreshToken: stored.refreshToken });
-    deps.tokenStore.set(sessionId, {
+    // Logout can run while OAuth is in flight. Do not restore a deleted session.
+    if (deps.tokenStore.get(sessionId) !== stored) return 'expired';
+    const rotated = {
       accessToken: next.accessToken,
       refreshToken: next.refreshToken,
       expiresIn: next.expiresIn,
       obtainedAt: Date.now(),
-    });
-    return 'refreshed';
-  } catch (err) {
-    if (err instanceof OAuthError && err.status === 401) {
+    };
+    if (tokenExpiresAt(rotated) === 0) {
       deps.tokenStore.delete(sessionId);
       return 'expired';
     }
+    deps.tokenStore.set(sessionId, rotated);
+    return 'refreshed';
+  } catch (err) {
+    if (deps.tokenStore.get(sessionId) !== stored) return 'expired';
+    if (
+      err instanceof OAuthError &&
+      (err.status === 401 || err.code === 'invalid_grant' || err.code === 'access_denied')
+    ) {
+      deps.tokenStore.delete(sessionId);
+      return 'expired';
+    }
+    console.warn('[synapse] session refresh unavailable', {
+      status: err instanceof OAuthError ? err.status : undefined,
+    });
+    retryAfter.set(stored, Date.now() + REFRESH_RETRY_DELAY_MS);
     return 'error';
   }
 }
@@ -150,15 +177,29 @@ function sessionFromRequest(req: Request, secret: string): EndUserSession | null
 // A session only counts as active while its Citadel tokens are still in the store. Logout deletes
 // them, and the in-memory store is empty after a restart — so a signed cookie alone no longer
 // authorises, which closes the logout / restart replay window.
-function activeSessionFromRequest(
+type SessionCheck =
+  | { status: 'active'; session: EndUserSession }
+  | { status: 'signed-out' | 'expired' | 'unavailable' };
+
+async function activeSessionFromRequest(
   req: Request,
-  deps: Pick<EndUserAuthDeps, 'sessionSecret' | 'tokenStore'>,
-): EndUserSession | null {
+  deps: EndUserAuthDeps,
+  refreshEarly = false,
+): Promise<SessionCheck> {
   const session = sessionFromRequest(req, deps.sessionSecret);
-  if (!session || !deps.tokenStore.get(session.sessionId)) {
-    return null;
+  if (!session) return { status: 'signed-out' };
+  const stored = deps.tokenStore.get(session.sessionId);
+  if (!stored) return { status: 'signed-out' };
+  if (!refreshEarly && Date.now() < tokenExpiresAt(stored)) return { status: 'active', session };
+
+  const outcome = await attemptRefresh(deps, session.sessionId);
+  const current = deps.tokenStore.get(session.sessionId);
+  if (outcome === 'expired' || !current || !sessionFromRequest(req, deps.sessionSecret)) {
+    return { status: 'expired' };
   }
-  return session;
+  return Date.now() < tokenExpiresAt(current)
+    ? { status: 'active', session }
+    : { status: 'unavailable' };
 }
 
 export function createAuthRouter(deps: EndUserAuthDeps): Router {
@@ -179,13 +220,18 @@ export function createAuthRouter(deps: EndUserAuthDeps): Router {
   // The login screen is part of the SPA. If the visitor is already signed in there's nothing to
   // show, so bounce to the app; otherwise fall through to the SPA catch-all (the gate allowlists
   // /login so this doesn't loop).
-  router.get('/login', (req, res, next) => {
-    if (activeSessionFromRequest(req, deps)) {
-      res.redirect(302, '/');
-      return;
-    }
-    next();
-  });
+  router.get(
+    '/login',
+    asyncRoute(async (req, res, next) => {
+      const auth = await activeSessionFromRequest(req, deps);
+      if (auth.status === 'active') {
+        res.redirect(302, '/');
+        return;
+      }
+      if (auth.status === 'expired') clearSessionCookie(res, deps.secure);
+      next();
+    }),
+  );
 
   // Starts the authorization-code flow: mint a CSRF state nonce, park it in a short-lived signed
   // cookie, and send the browser to Citadel's authorize page. Plain navigation — no XHR, no script.
@@ -201,83 +247,96 @@ export function createAuthRouter(deps: EndUserAuthDeps): Router {
     res.redirect(302, deps.oauth.authorizeUrl({ state }));
   });
 
-  // Session probe used by the app shell. Also the one place a proactive token refresh is triggered
-  // in v1 (no per-user read consumes the token yet).
-  router.get('/api/me', async (req, res) => {
-    const session = activeSessionFromRequest(req, deps);
-    if (!session) {
-      res.status(401).json({ error: 'Not signed in' });
-      return;
-    }
-    const outcome = await attemptRefresh(deps, session.sessionId);
-    if (outcome === 'expired') {
-      clearSessionCookie(res, deps.secure);
-      res.status(401).json({ error: 'Session expired' });
-      return;
-    }
-    // Roles ride along so the app shell can hide links the viewer can't use. Presentation only —
-    // every actual data load is re-checked server-side in /api/views/:name (see server/access.ts).
-    res.json({ email: session.email, name: session.name, roles: rolesFor(session.email) });
-  });
+  // The app shell probes proactively. The access gate also checks expiry on protected requests.
+  router.get(
+    '/api/me',
+    asyncRoute(async (req, res) => {
+      const auth = await activeSessionFromRequest(req, deps, true);
+      if (auth.status === 'signed-out') {
+        res.status(401).json({ error: 'Not signed in' });
+        return;
+      }
+      if (auth.status === 'expired') {
+        clearSessionCookie(res, deps.secure);
+        res.status(401).json({ error: 'Session expired' });
+        return;
+      }
+      if (auth.status !== 'active') {
+        // Existing app shells use 401 to show sign-in. Keep the cookie so a later request can retry.
+        res.setHeader('Retry-After', String(REFRESH_RETRY_DELAY_MS / 1000));
+        res.status(401).json({ error: 'Could not verify session' });
+        return;
+      }
+      // Roles ride along so the app shell can hide links the viewer can't use. Presentation only —
+      // every actual data load is re-checked server-side in /api/views/:name (see server/access.ts).
+      const { session } = auth;
+      res.json({ email: session.email, name: session.name, roles: rolesFor(session.email) });
+    }),
+  );
 
   // Citadel sends the browser back here with ?code=&state=. This is a top-level GET navigation,
   // so every outcome is a redirect: success lands on the app, failure lands on /login with a fixed
   // error code the login screen turns into copy. The code is exchanged server-to-server (HMAC),
   // tokens go in the tokenStore, and the identity cookie carries no Citadel token — same split as
   // before the migration.
-  router.get('/oauth/callback', signInLimiter, async (req, res) => {
-    const fail = (code: LoginErrorCode): void => {
-      res.redirect(302, `/login?error=${code}`);
-    };
-    // The state cookie is single-shot: consumed (and cleared) whether or not the login succeeds.
-    const expectedState = verifyState(
-      deps.sessionSecret,
-      readCookie(req.headers.cookie, STATE_COOKIE_NAME),
-    );
-    res.clearCookie(STATE_COOKIE_NAME, {
-      path: '/',
-      httpOnly: true,
-      secure: deps.secure,
-      sameSite: 'lax',
-    });
+  router.get(
+    '/oauth/callback',
+    signInLimiter,
+    asyncRoute(async (req, res) => {
+      const fail = (code: LoginErrorCode): void => {
+        res.redirect(302, `/login?error=${code}`);
+      };
+      // The state cookie is single-shot: consumed (and cleared) whether or not the login succeeds.
+      const expectedState = verifyState(
+        deps.sessionSecret,
+        readCookie(req.headers.cookie, STATE_COOKIE_NAME),
+      );
+      res.clearCookie(STATE_COOKIE_NAME, {
+        path: '/',
+        httpOnly: true,
+        secure: deps.secure,
+        sameSite: 'lax',
+      });
 
-    const state = typeof req.query.state === 'string' ? req.query.state : '';
-    const code = typeof req.query.code === 'string' ? req.query.code : '';
-    if (!expectedState || !state || state !== expectedState) {
-      fail('state');
-      return;
-    }
-    if (!code || typeof req.query.error === 'string') {
-      fail('failed');
-      return;
-    }
+      const state = typeof req.query.state === 'string' ? req.query.state : '';
+      const code = typeof req.query.code === 'string' ? req.query.code : '';
+      if (!expectedState || !state || state !== expectedState) {
+        fail('state');
+        return;
+      }
+      if (!code || typeof req.query.error === 'string') {
+        fail('failed');
+        return;
+      }
 
-    let tokenResult: Awaited<ReturnType<CitadelOAuthClient['token']>>;
-    try {
-      tokenResult = await deps.oauth.token({ code });
-    } catch (err) {
-      // Citadel 403s the exchange for non-staff accounts; everything else is a generic failure.
-      fail(err instanceof OAuthError && err.status === 403 ? 'not_staff' : 'failed');
-      return;
-    }
+      let tokenResult: Awaited<ReturnType<CitadelOAuthClient['token']>>;
+      try {
+        tokenResult = await deps.oauth.token({ code });
+      } catch (err) {
+        // Citadel 403s the exchange for non-staff accounts; everything else is a generic failure.
+        fail(err instanceof OAuthError && err.status === 403 ? 'not_staff' : 'failed');
+        return;
+      }
 
-    const identity = deriveIdentity(tokenResult.profile);
-    if (!identity || !isStaffEmail(identity.email)) {
-      fail('not_staff');
-      return;
-    }
+      const identity = deriveIdentity(tokenResult.profile);
+      if (!identity || !isStaffEmail(identity.email)) {
+        fail('not_staff');
+        return;
+      }
+      const { accessToken, refreshToken, expiresIn } = tokenResult.token;
+      const tokens = { accessToken, refreshToken, expiresIn, obtainedAt: Date.now() };
+      if (tokenExpiresAt(tokens) === 0) {
+        fail('failed');
+        return;
+      }
 
-    const sessionId = randomUUID();
-    deps.tokenStore.set(sessionId, {
-      accessToken: tokenResult.token.accessToken,
-      refreshToken: tokenResult.token.refreshToken,
-      expiresIn: tokenResult.token.expiresIn,
-      obtainedAt: Date.now(),
-    });
-    const token = signSession(deps.sessionSecret, { sessionId, ...identity });
-    res.cookie(SESSION_COOKIE_NAME, token, sessionCookieOptions(deps.secure));
-    res.redirect(302, '/');
-  });
+      const sessionId = randomUUID();
+      deps.tokenStore.set(sessionId, tokens);
+      const token = signSession(deps.sessionSecret, { sessionId, ...identity });
+      res.cookie(SESSION_COOKIE_NAME, token, sessionCookieOptions(deps.secure));
+      res.redirect(302, '/');
+    }),
+  );
 
   router.post('/logout', signInLimiter, (req, res) => {
     const session = sessionFromRequest(req, deps.sessionSecret);
@@ -323,28 +382,32 @@ function isAllowlisted(req: Request): boolean {
 // The gate. A valid cookie attaches req.noonUser and continues; otherwise a page navigation is
 // redirected to /login and an API/XHR call gets a 401 JSON. Auth-router paths (/auth/login,
 // /oauth/callback, /logout, /api/me) are handled before this runs, so they never reach it.
-export function createRequireEndUser(
-  deps: Pick<EndUserAuthDeps, 'sessionSecret' | 'tokenStore'>,
-): RequestHandler {
-  return (req, res, next) => {
+export function createRequireEndUser(deps: EndUserAuthDeps): RequestHandler {
+  return asyncRoute(async (req, res, next) => {
     if (isAllowlisted(req)) {
       next();
       return;
     }
-    const session = activeSessionFromRequest(req, deps);
-    if (session) {
-      req.noonUser = session;
+    const auth = await activeSessionFromRequest(req, deps);
+    if (auth.status === 'active') {
+      req.noonUser = auth.session;
       next();
       return;
     }
+    if (auth.status === 'expired') clearSessionCookie(res, deps.secure);
     const path = req.path.toLowerCase();
     if (path === '/api' || path.startsWith('/api/') || req.method !== 'GET') {
       res.setHeader('x-synapse-gate', 'denied');
+      if (auth.status === 'unavailable') {
+        res.setHeader('Retry-After', String(REFRESH_RETRY_DELAY_MS / 1000));
+        res.status(503).json({ error: 'Could not verify session' });
+        return;
+      }
       res.status(401).json({ error: 'Authentication required' });
       return;
     }
-    res.redirect(302, '/login');
-  };
+    res.redirect(302, auth.status === 'unavailable' ? '/login?error=failed' : '/login');
+  });
 }
 
 // Mounts the whole end-user auth surface on the app: the auth router first (so its routes are

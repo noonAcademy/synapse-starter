@@ -98,6 +98,30 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 
 ---
 
+## 2026.12.16 — keep session and request failures local
+
+Protected deployment requests now require a current Citadel access token. The session
+can refresh in place; a refused grant requires sign-in again and a temporary refresh
+failure cannot extend an expired access token. Invalid cookie encodings are ignored,
+and request errors return a fixed response.
+
+### Recipe
+
+1. Ensure `server/auth-routes.ts`, `server/auth-routes.test.ts`, `server/endUserSession.ts`,
+   `server/endUserSession.test.ts`, `server/oauth.ts`, `server/oauth.test.ts`,
+   `server/request-errors.ts` and `server/tokenStore.ts` match the release.
+2. In shared `server/index.ts`, ensure the access gate remains first. Add the
+   `asyncRoute` and `handleRequestError` imports from `./request-errors.js`.
+   Wrap each asynchronous route or middleware with `asyncRoute(...)` and mount
+   `handleRequestError` after routes in `buildApp` and after client middleware
+   in the server startup path. Preserve all builder-owned routes and their behavior. If the
+   clone already has an error handler, keep its intended responses ahead of the generic fallback.
+3. Run `npm run verify` and `npm run build`. Confirm the deployment still
+   denies anonymous data requests, that OAuth sign-in and logout work, and that
+   an expired or unavailable session never reaches private data handlers.
+
+---
+
 ## 2026.12.09.4 — make the integrated visual upgrade safe for old clones
 
 ### What changed

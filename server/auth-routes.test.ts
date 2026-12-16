@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express, { type Application } from 'express';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { attemptRefresh, createAuthRouter, type EndUserAuthDeps } from './auth-routes.js';
 import {
   SESSION_COOKIE_NAME,
@@ -9,12 +9,14 @@ import {
   signSession,
   verifySession,
 } from './endUserSession.js';
+import { buildApp } from './index.js';
 import {
   type CitadelOAuthClient,
   OAuthError,
   type OAuthRefreshResult,
   type OAuthTokenResult,
 } from './oauth.js';
+import { asyncRoute, handleRequestError } from './request-errors.js';
 import { createTokenStore, type TokenStore } from './tokenStore.js';
 
 // Joined at runtime so the verify chain's secret scan can't match a quoted literal here.
@@ -318,8 +320,7 @@ describe('attemptRefresh', () => {
       refresh: async ({ refreshToken }) => {
         seen.push(refreshToken);
         if (refreshToken === 'rt1') {
-          // expiresIn 0 leaves the new pair immediately stale, forcing the next call to refresh.
-          return { accessToken: 'at2', refreshToken: 'rt2', type: 'Bearer', expiresIn: 0 };
+          return { accessToken: 'at2', refreshToken: 'rt2', type: 'Bearer', expiresIn: 30 };
         }
         if (refreshToken === 'rt2') {
           return { accessToken: 'at3', refreshToken: 'rt3', type: 'Bearer', expiresIn: 600 };
@@ -331,6 +332,9 @@ describe('attemptRefresh', () => {
     const deps = makeDeps({ tokenStore: store, oauth });
 
     expect(await attemptRefresh(deps, 'sess-rotate')).toBe('refreshed');
+    const rotated = store.get('sess-rotate');
+    if (!rotated) throw new Error('Refresh did not store the new token');
+    store.set('sess-rotate', { ...rotated, obtainedAt: Date.now() - 60_000 });
     expect(await attemptRefresh(deps, 'sess-rotate')).toBe('refreshed');
 
     expect(seen).toEqual(['rt1', 'rt2']);
@@ -364,6 +368,31 @@ describe('attemptRefresh', () => {
     expect(first).toBe('refreshed');
     expect(second).toBe('refreshed');
     expect(store.get('sess-race')).toMatchObject({ accessToken: 'at2', refreshToken: 'rt2' });
+  });
+
+  it('does not restore a session logged out during a refresh', async () => {
+    const store = createTokenStore();
+    store.set('sess-logout', {
+      accessToken: 'at1',
+      refreshToken: 'rt1',
+      expiresIn: 1,
+      obtainedAt: Date.now() - 60_000,
+    });
+    let finishRefresh: (tokens: OAuthRefreshResult) => void = () => {
+      throw new Error('Refresh did not start');
+    };
+    const oauth = fakeOAuth({
+      refresh: () =>
+        new Promise((resolve) => {
+          finishRefresh = resolve;
+        }),
+    });
+    const outcome = attemptRefresh(makeDeps({ tokenStore: store, oauth }), 'sess-logout');
+    store.delete('sess-logout');
+    finishRefresh({ accessToken: 'at2', refreshToken: 'rt2', type: 'Bearer', expiresIn: 600 });
+
+    expect(await outcome).toBe('expired');
+    expect(store.get('sess-logout')).toBeUndefined();
   });
 });
 
@@ -451,5 +480,181 @@ describe('GET /api/me', () => {
     const res = await request(port, 'GET', '/api/me');
     expect(res.status).toBe(401);
     await close();
+  });
+});
+
+describe('deployed session authorization', () => {
+  const sessionId = 'staff-session';
+  const signedIn = {
+    headers: {
+      cookie: `${SESSION_COOKIE_NAME}=${signSession(SECRET, {
+        sessionId,
+        email: 'dana@noonacademy.com',
+        name: 'Dana',
+        coreProfileId: 42,
+      })}`,
+    },
+  };
+
+  function expiredStore(): TokenStore {
+    const store = createTokenStore();
+    store.set(sessionId, {
+      accessToken: 'at1',
+      refreshToken: 'rt1',
+      expiresIn: 1,
+      obtainedAt: Date.now() - 60_000,
+    });
+    return store;
+  }
+
+  it('renews before serving a protected API without an identity probe', async () => {
+    const refresh = vi.fn(fakeOAuth().refresh);
+    const deps = makeDeps({ tokenStore: expiredStore(), oauth: fakeOAuth({ refresh }) });
+    const { port, close } = await serve(buildApp({ isReplitDeployment: true, authDeps: deps }));
+    try {
+      expect((await request(port, 'GET', '/api/views', signedIn)).status).toBe(200);
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(deps.tokenStore.get(sessionId)?.accessToken).toBe('at2');
+    } finally {
+      await close();
+    }
+  });
+
+  it.each([
+    [401, undefined],
+    [400, 'invalid_grant'],
+    [403, 'access_denied'],
+  ])('ends an expired session on a definitive OAuth %i response', async (status, code) => {
+    const store = expiredStore();
+    const oauth = fakeOAuth({
+      refresh: async () => {
+        throw new OAuthError('Grant refused', status, 'refresh', code);
+      },
+    });
+    const deps = makeDeps({ tokenStore: store, oauth });
+    const { port, close } = await serve(buildApp({ isReplitDeployment: true, authDeps: deps }));
+    try {
+      const result = await request(port, 'GET', '/api/views/test', signedIn);
+      expect(result.status).toBe(401);
+      expect(cookieValue(result.headers['set-cookie'])).toBe('');
+      expect(store.get(sessionId)).toBeUndefined();
+    } finally {
+      await close();
+    }
+  });
+
+  it('keeps an expired session unavailable and throttles retries during an upstream outage', async () => {
+    const store = expiredStore();
+    const refresh = vi.fn(async () => {
+      throw new OAuthError('Temporary failure', 503, 'refresh');
+    });
+    const deps = makeDeps({ tokenStore: store, oauth: fakeOAuth({ refresh }) });
+    const { port, close } = await serve(buildApp({ isReplitDeployment: true, authDeps: deps }));
+    try {
+      expect((await request(port, 'GET', '/api/views', signedIn)).status).toBe(503);
+      const probe = await request(port, 'GET', '/api/me', signedIn);
+      expect(probe.status).toBe(401);
+      expect(probe.headers['set-cookie']).toBeUndefined();
+      const page = await request(port, 'GET', '/', signedIn);
+      expect(page.headers.location).toBe('/login?error=failed');
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(store.get(sessionId)?.accessToken).toBe('at1');
+      expect((await request(port, 'GET', '/api/views')).status).toBe(401);
+    } finally {
+      await close();
+    }
+  });
+
+  it('uses the still-current token when proactive refresh temporarily fails', async () => {
+    const store = expiredStore();
+    store.set(sessionId, {
+      accessToken: 'at1',
+      refreshToken: 'rt1',
+      expiresIn: 600,
+      obtainedAt: Date.now() - 590_000,
+    });
+    const oauth = fakeOAuth({
+      refresh: async () => {
+        throw new OAuthError('Configuration unavailable', 403, 'refresh');
+      },
+    });
+    const deps = makeDeps({ tokenStore: store, oauth, refreshSkewSeconds: 60 });
+    const { port, close } = await serve(buildApp({ isReplitDeployment: true, authDeps: deps }));
+    try {
+      expect((await request(port, 'GET', '/api/me', signedIn)).status).toBe(200);
+      expect((await request(port, 'GET', '/api/views', signedIn)).status).toBe(200);
+      expect(store.get(sessionId)?.accessToken).toBe('at1');
+    } finally {
+      await close();
+    }
+  });
+
+  it('contains auth and gate failures to the request and returns fixed messages', async () => {
+    const store = expiredStore();
+    const originalGet = store.get;
+    store.get = () => {
+      throw new Error('Synthetic internal detail');
+    };
+    const deps = makeDeps({ tokenStore: store });
+    const { port, close } = await serve(buildApp({ isReplitDeployment: true, authDeps: deps }));
+    try {
+      for (const route of ['/login', '/api/me', '/api/views']) {
+        const result = await request(port, 'GET', route, signedIn);
+        expect(result.status).toBe(500);
+        expect(JSON.parse(result.body)).toEqual({ error: 'Request failed' });
+      }
+      store.get = originalGet;
+      const { state, stateCookie } = await startLogin(port);
+      const originalSet = store.set;
+      store.set = () => {
+        throw new Error('Synthetic storage failure');
+      };
+      const result = await request(port, 'GET', `/oauth/callback?code=local-code&state=${state}`, {
+        headers: { cookie: `${STATE_COOKIE_NAME}=${stateCookie}` },
+      });
+      expect(result.status).toBe(500);
+      expect(JSON.parse(result.body)).toEqual({ error: 'Request failed' });
+      store.set = originalSet;
+      expect((await request(port, 'GET', '/api/views', signedIn)).status).toBe(200);
+    } finally {
+      await close();
+    }
+  });
+
+  it('treats failures without an Error object as errors and keeps serving other requests', async () => {
+    const app = express();
+    app.get(
+      '/sample',
+      asyncRoute(() => Promise.reject()),
+    );
+    app.get('/health', (_req, res) => {
+      res.json({ ok: true });
+    });
+    app.use(handleRequestError);
+    const { port, close } = await serve(app);
+    try {
+      const result = await request(port, 'GET', '/sample');
+      expect(result.status).toBe(500);
+      expect(JSON.parse(result.body)).toEqual({ error: 'Request failed' });
+      expect((await request(port, 'GET', '/health')).status).toBe(200);
+    } finally {
+      await close();
+    }
+  });
+
+  it('keeps request decoding errors at 400 without exposing internal details', async () => {
+    const app = express();
+    app.get('/sample', () => {
+      throw Object.assign(new URIError('Synthetic decoding detail'), { status: 400 });
+    });
+    app.use(handleRequestError);
+    const { port, close } = await serve(app);
+    try {
+      const result = await request(port, 'GET', '/sample');
+      expect(result.status).toBe(400);
+      expect(JSON.parse(result.body)).toEqual({ error: 'Invalid request' });
+    } finally {
+      await close();
+    }
   });
 });
