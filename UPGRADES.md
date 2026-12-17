@@ -28,7 +28,7 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 ## Pending-entry compatibility groups
 
 With a release that uses local guidance, update the guide files and their URL check together
-before applying older recipes. Use the guide copy step in `2026.12.16.2` and keep the clone’s
+before applying older recipes. Use the guide copy step in `2026.12.16.5` and keep the clone’s
 installed version until its runtime upgrade completes. Use the current `npm run check:urls`
 for historical live-header and branch-URL assertions. The other entry checks still apply.
 
@@ -108,7 +108,7 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 
 ---
 
-## 2026.12.16.2 — install kit guidance from an immutable release
+## 2026.12.16.5 — install kit guidance from an immutable release
 
 The rulebook and skills are read from the local kit. Upgrade downloads are pinned to the
 attested commit of a published immutable release. The console discovers new versions only
