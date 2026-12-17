@@ -121,10 +121,11 @@ and request errors return a fixed response.
    `server/request-errors.ts` and `server/tokenStore.ts` match the release.
 2. In shared `server/index.ts`, ensure the access gate remains first. Add the
    `asyncRoute` and `handleRequestError` imports from `./request-errors.js`.
-   Wrap asynchronous routes and non-error middleware with `asyncRoute(...)`. Keep
-   existing four-argument error handlers unwrapped. Mount `handleRequestError` after
-   routes in `buildApp` and after client middleware in the server startup path, keeping
-   existing error handlers ahead of the fallback. Preserve all builder-owned routes and behavior.
+   Wrap asynchronous routes and non-error middleware with `asyncRoute(...)` only
+   where there is no existing `asyncRoute` wrapper. Keep four-argument error handlers
+   unwrapped. Mount `handleRequestError` after routes in `buildApp` and after client
+   middleware in the server startup path, keeping existing error handlers ahead of the
+   fallback. Preserve all builder-owned routes and behavior.
 3. Run `npm run verify` and `npm run build`. Confirm the deployment still
    denies anonymous data requests, that OAuth sign-in and logout work, and that
    an expired or unavailable session never reaches private data handlers. If the
