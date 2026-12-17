@@ -107,6 +107,23 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 
 ---
 
+## 2026.12.17.2 — give each browser its own sign-in quota
+
+After the first sign-in issues a signed browser ID, returning browsers have independent initiation and callback quotas.
+An already-started callback can still use its verified state when the browser ID is
+absent. Logout has no sign-in quota. The limiter tracks each browser in the running
+process and does not depend on forwarded client addresses. A refillable app budget caps how
+fast token exchanges start and how many are in progress.
+
+### Recipe
+
+1. Ensure `INTEGRATE.md`, `server/auth-routes.ts` and `server/auth-routes.test.ts` match the release.
+2. Run `npm run verify` and confirm normal sign-in and logout. Confirm a temporarily busy
+   exchange returns a short retry interval and can resume with its existing flow state.
+   Ingress protection is an optional additional control where the platform supports it.
+
+---
+
 ## 2026.12.17 — keep session and request failures local
 
 Protected deployment requests now require a current Citadel access token. The session

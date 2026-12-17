@@ -323,6 +323,13 @@ Login is **rejected** until the app's deployed callback URL is whitelisted. A hu
 
    Response is **nested**: `{ "token": { "accessToken", "refreshToken", "type": "Bearer", "expiresIn" }, "profile": { ... } }`.
 
+   The first sign-in issues a signed browser identifier. Returning browsers have separate limits for
+   sign-in initiation and callbacks, including when they share a proxy. Each running app starts with
+   30 exchange permits, refills one permit per second and allows 12 exchanges in progress. A busy
+   exchange returns `429` with a short `Retry-After` and keeps its authorization state for retry.
+   These limits work on Replit and reset when the app restarts. If your hosting platform supports
+   ingress controls, add them for extra protection across app instances.
+
 3. **Refresh** — HMAC headers again, path signed is `/api/oauth/refresh`:
 
    ```text
