@@ -1,3 +1,4 @@
+import { BadgeCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   Area,
@@ -18,7 +19,7 @@ import {
 } from 'recharts';
 import { AppErrorState, AppSkeleton } from '../../brand/AsyncState';
 import { localeOf, useI18n } from '../../brand/i18n';
-import { useView, type ViewData } from '../../useView';
+import { useView, type VerifiedColumn, type ViewData } from '../../useView';
 import { AppCard, AppEmptyState, DataTable } from '../ui';
 
 // A registered view (baked read) rendered as a chart — ViewBlock's sibling for when a shape is
@@ -142,6 +143,18 @@ function toNumber(value: unknown): number | null {
     return Number.isFinite(n) ? n : null;
   }
   return null;
+}
+
+// The plotted columns that Citadel's Metrics Hub lists as verified for this read. Matched
+// case-insensitively: the server already renames them to the read's spelling, but a page may
+// spell a y column differently from the SQL alias.
+function verifiedSeries(
+  verified: VerifiedColumn[] | undefined,
+  series: string[],
+): VerifiedColumn[] {
+  if (!verified || verified.length === 0) return [];
+  const wanted = new Set(series.map((s) => s.toLowerCase()));
+  return verified.filter((v) => wanted.has(v.column.toLowerCase()));
 }
 
 export interface ChartBlockProps {
@@ -279,9 +292,11 @@ function ChartBlockBody({
   // Recharts' Legend exposes no className, so wrapperStyle is the only way to size it.
   const legend = series.length > 1 ? <Legend wrapperStyle={{ fontSize: 12 }} /> : null; // theme-tokens-ignore
   const color = (i: number) => palette.series[i % palette.series.length] ?? FALLBACK_SERIES[0];
+  // A donut draws only the first y column, so only that one can earn the Metrics Hub mark.
+  const plotted = type === 'donut' ? series.slice(0, 1) : series;
 
   return (
-    <ChartFrame view={view} title={title}>
+    <ChartFrame view={view} title={title} verified={verifiedSeries(view.verified, plotted)}>
       {/* aria-hidden: the SVG is decorative because the same rows are published as a real table
           below. A screen-reader user gets the data, not a shrug. */}
       <div aria-hidden="true">
@@ -375,21 +390,55 @@ function ChartBlockBody({
   );
 }
 
+// The Metrics Hub mark: shown only when Citadel says a plotted column's metric is verified and
+// the read's query matches the verified definition. Nothing at all otherwise — an unverified chart
+// is not flagged, it just isn't vouched for. Driven by Citadel (server/metricsHub.ts); don't
+// remove it or fake it from the page.
+function VerifiedMark({ verified }: { verified: VerifiedColumn[] }) {
+  const { t } = useI18n();
+  const first = verified[0];
+  if (!first) return null;
+  // Metric names are usually Latin; the isolates keep them whole inside an Arabic sentence
+  // (a title attribute can't hold a <bdi>).
+  const metrics = [...new Set(verified.map((v) => v.metric))]
+    .map((m) => `\u2068${m}\u2069`)
+    .join(', ');
+  const label = t('verifiedTitle', { metrics });
+  return (
+    <a
+      href={first.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={label}
+      aria-label={label}
+      className="inline-flex shrink-0 items-center gap-1 rounded-tag text-caption font-semibold text-success-ink hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
+    >
+      <BadgeCheck className="size-4" aria-hidden="true" />
+      {t('verified')}
+    </a>
+  );
+}
+
 // Heading, description and freshness — identical to ViewBlock's, because a chart is a view and
 // should carry the same provenance. An unlabelled chart implies live data; this one never does.
 function ChartFrame({
   view,
   title,
+  verified = [],
   children,
 }: {
   view: ViewData;
   title?: string;
+  verified?: VerifiedColumn[];
   children: React.ReactNode;
 }) {
   const { t, formatRelative } = useI18n();
   return (
     <div className="min-w-0">
-      <h3 className="text-body font-semibold text-ink">{title ?? view.title}</h3>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <h3 className="text-body font-semibold text-ink">{title ?? view.title}</h3>
+        <VerifiedMark verified={verified} />
+      </div>
       <p className="text-body text-ink-muted">{view.description}</p>
       {view.configured && view.dataAsOf !== null && (
         <p className="mt-1 text-caption text-ink-muted">

@@ -131,8 +131,9 @@ export function snapshotLastUpdated(snapshotText: string): string | null {
 }
 
 // One signed GET against Citadel. GET signs an empty body; the signed path must match the
-// request path exactly (INTEGRATE.md §6).
-async function signedGet(
+// request path exactly (INTEGRATE.md §6). Exported for the other app-credential GETs
+// (server/metricsHub.ts) so signing lives in one place.
+export async function signedGet(
   creds: RegistryCreds,
   path: string,
   fetchImpl: typeof fetch,

@@ -9,6 +9,7 @@ import {
   signSession,
   signState,
   verifySession,
+  verifyState,
 } from './endUserSession.js';
 import { buildApp } from './index.js';
 import {
@@ -146,6 +147,8 @@ describe('GET /auth/login', () => {
 
 describe('sign-in route quotas', () => {
   const browserCookieName = 'synapse_signin_client';
+  const browserSecret = `${SECRET}:signin-client`;
+  const browserIdentity = (signed: string | undefined) => verifyState(browserSecret, signed);
   const readBrowserCookie = async (port: number) => {
     const result = await request(port, 'GET', '/auth/login');
     const identity = namedCookie(result.headers['set-cookie'], browserCookieName);
@@ -167,10 +170,13 @@ describe('sign-in route quotas', () => {
       const first = await readBrowserCookie(port);
       const second = await readBrowserCookie(port);
       expect(second).not.toBe(first);
+      const firstId = browserIdentity(first.split('=')[1]);
       for (let count = 0; count < 100; count++) {
         const result = await request(port, 'GET', '/auth/login', { headers: { cookie: first } });
         expect(result.status).toBe(302);
-        expect(namedCookie(result.headers['set-cookie'], browserCookieName)).toBeUndefined();
+        expect(browserIdentity(namedCookie(result.headers['set-cookie'], browserCookieName))).toBe(
+          firstId,
+        );
       }
       expect(
         (await request(port, 'GET', '/auth/login', { headers: { cookie: first } })).status,
@@ -186,6 +192,8 @@ describe('sign-in route quotas', () => {
   });
 
   it('keeps OAuth initiation, logout, and other browsers available when a callback quota is full', async () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
     const exchange = vi.fn(fakeOAuth().token);
     const deps = makeDeps({ oauth: fakeOAuth({ token: exchange }) });
     const { port, close } = await serve(appWith(deps));
@@ -193,6 +201,7 @@ describe('sign-in route quotas', () => {
       const first = await readBrowserCookie(port);
       const second = await readBrowserCookie(port);
       for (let count = 0; count < 100; count++) {
+        now += 1_000;
         expect((await callback(port, `first-flow-${count}`, first)).headers.location).toBe('/');
       }
       expect((await callback(port, 'first-flow-limited', first)).status).toBe(429);
@@ -209,13 +218,80 @@ describe('sign-in route quotas', () => {
       expect((await callback(port, 'already-started-flow')).headers.location).toBe('/');
     } finally {
       await close();
+      clock.mockRestore();
+    }
+  });
+
+  it('defers a valid flow briefly when the app budget is full and preserves its browser quota', async () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const exchange = vi.fn(fakeOAuth().token);
+    const { port, close } = await serve(
+      appWith(makeDeps({ oauth: fakeOAuth({ token: exchange }) })),
+    );
+    try {
+      const browser = await readBrowserCookie(port);
+      for (let index = 0; index < 30; index++) {
+        expect((await callback(port, `accepted-flow-${index}`, browser)).status).toBe(302);
+      }
+      const deferred = await callback(port, 'waiting-flow', browser);
+      expect(deferred.status).toBe(429);
+      expect(deferred.headers['retry-after']).toBe('1');
+      expect(namedCookie(deferred.headers['set-cookie'], STATE_COOKIE_NAME)).toBeUndefined();
+      expect(exchange).toHaveBeenCalledTimes(30);
+
+      now += 1_000;
+      const resumed = await callback(port, 'waiting-flow', browser);
+      expect(resumed.headers.location).toBe('/');
+      expect(resumed.headers['ratelimit-remaining']).toBe('69');
+      expect(exchange).toHaveBeenCalledTimes(31);
+    } finally {
+      await close();
+      clock.mockRestore();
+    }
+  });
+
+  it('caps simultaneous exchanges across browsers and resumes when capacity becomes available', async () => {
+    let finishExchanges: () => void = () => {};
+    const pause = new Promise<void>((resolve) => {
+      finishExchanges = resolve;
+    });
+    const provider = fakeOAuth();
+    const exchange = vi.fn(async (args: { code: string }) => {
+      await pause;
+      return provider.token(args);
+    });
+    const { port, close } = await serve(
+      appWith(makeDeps({ oauth: fakeOAuth({ token: exchange }) })),
+    );
+    const pending: ReturnType<typeof callback>[] = [];
+    try {
+      const first = await readBrowserCookie(port);
+      const second = await readBrowserCookie(port);
+      for (let index = 0; index < 12; index++) {
+        pending.push(callback(port, `inflight-flow-${index}`, index % 2 === 0 ? first : second));
+      }
+      await vi.waitFor(() => expect(exchange).toHaveBeenCalledTimes(12));
+      const deferred = await callback(port, 'another-browser-flow', second);
+      expect(deferred.status).toBe(429);
+      expect(deferred.headers['retry-after']).toBe('2');
+      expect(exchange).toHaveBeenCalledTimes(12);
+
+      finishExchanges();
+      expect((await Promise.all(pending)).every((result) => result.status === 302)).toBe(true);
+      expect((await callback(port, 'another-browser-flow', second)).headers.location).toBe('/');
+      expect(exchange).toHaveBeenCalledTimes(13);
+    } finally {
+      finishExchanges();
+      await Promise.allSettled(pending);
+      await close();
     }
   });
 
   it('reissues an expired identifier as a secure, no-cache browser cookie', async () => {
     const { port, close } = await serve(appWith(makeDeps({ secure: true })));
     try {
-      const expired = signState(`${SECRET}:signin-client`, 'expired-browser', -15);
+      const expired = signState(browserSecret, 'expired-browser', -15);
       const result = await request(port, 'GET', '/auth/login', {
         headers: { cookie: `${browserCookieName}=${expired}` },
       });
@@ -234,7 +310,19 @@ describe('sign-in route quotas', () => {
       const next = await request(port, 'GET', '/auth/login', { headers: { cookie: issued } });
       expect(next.status).toBe(302);
       expect(next.headers['ratelimit-limit']).toBe('100');
-      expect(namedCookie(next.headers['set-cookie'], browserCookieName)).toBeUndefined();
+      expect(browserIdentity(namedCookie(next.headers['set-cookie'], browserCookieName))).toBe(
+        browserIdentity(issued.split('=')[1]),
+      );
+      const nearExpiry = signState(browserSecret, 'continuing-browser', 15);
+      const renewed = await request(port, 'GET', '/auth/login', {
+        headers: { cookie: `${browserCookieName}=${nearExpiry}` },
+      });
+      expect(browserIdentity(namedCookie(renewed.headers['set-cookie'], browserCookieName))).toBe(
+        'continuing-browser',
+      );
+      expect(renewed.headers['set-cookie']?.some((entry) => entry.includes('Max-Age=900'))).toBe(
+        true,
+      );
     } finally {
       await close();
     }
@@ -620,6 +708,7 @@ describe('deployed session authorization', () => {
 
   it.each([
     [401, undefined],
+    [400, undefined],
     [400, 'invalid_grant'],
     [403, 'access_denied'],
   ])('ends an expired session on a definitive OAuth %i response', async (status, code) => {

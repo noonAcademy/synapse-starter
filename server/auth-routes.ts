@@ -37,6 +37,35 @@ const DEFAULT_REFRESH_SKEW_SECONDS = 60;
 const REFRESH_RETRY_DELAY_MS = 5_000;
 const SIGN_IN_WINDOW_SECONDS = 15 * 60;
 const SIGN_IN_CLIENT_COOKIE = 'synapse_signin_client';
+const TOKEN_EXCHANGE_CAPACITY = 30;
+const TOKEN_EXCHANGE_REFILL_MS = 1_000;
+const TOKEN_EXCHANGE_CONCURRENCY = 12;
+
+type TokenExchangeReservation = { release: () => void } | { retryAfterSeconds: number };
+
+function createTokenExchangeBudget(): () => TokenExchangeReservation {
+  let available = TOKEN_EXCHANGE_CAPACITY;
+  let active = 0;
+  let lastRefillAt = performance.now();
+
+  return () => {
+    const now = performance.now();
+    available = Math.min(
+      TOKEN_EXCHANGE_CAPACITY,
+      available + (now - lastRefillAt) / TOKEN_EXCHANGE_REFILL_MS,
+    );
+    lastRefillAt = now;
+    if (active >= TOKEN_EXCHANGE_CONCURRENCY) return { retryAfterSeconds: 2 };
+    if (available < 1) return { retryAfterSeconds: 1 };
+    available -= 1;
+    active += 1;
+    return {
+      release: () => {
+        active -= 1;
+      },
+    };
+  };
+}
 
 // Login-failure codes the callback redirects to /login with. LoginScreen owns the user-facing
 // copy; only these fixed codes ever appear in the query string (nothing user-controlled).
@@ -155,7 +184,10 @@ async function doAttemptRefresh(
     if (deps.tokenStore.get(sessionId) !== stored) return 'expired';
     if (
       err instanceof OAuthError &&
-      (err.status === 401 || err.code === 'invalid_grant' || err.code === 'access_denied')
+      (err.status === 400 ||
+        err.status === 401 ||
+        err.code === 'invalid_grant' ||
+        err.code === 'access_denied')
     ) {
       deps.tokenStore.delete(sessionId);
       return 'expired';
@@ -206,6 +238,7 @@ async function activeSessionFromRequest(
 
 export function createAuthRouter(deps: EndUserAuthDeps): Router {
   const router = express.Router();
+  const reserveTokenExchange = createTokenExchangeBudget();
 
   const browserKey = `${deps.sessionSecret}:signin-client`;
   const browserId = (req: Request) =>
@@ -237,6 +270,8 @@ export function createAuthRouter(deps: EndUserAuthDeps): Router {
   const callbackLimiter = rateLimit({
     ...limitOptions,
     skip: (req) => !callbackState(req) || !callbackHasCode(req),
+    skipFailedRequests: true,
+    requestWasSuccessful: (_req, res) => res.locals.oauthExchangeDeferred !== true,
     keyGenerator: (req) => {
       const client = browserId(req);
       if (client) return `browser:${client}`;
@@ -277,16 +312,15 @@ export function createAuthRouter(deps: EndUserAuthDeps): Router {
       sameSite: 'lax' as const,
       path: '/',
     };
-    if (!browserId(req)) {
-      res.cookie(
-        SIGN_IN_CLIENT_COOKIE,
-        signState(browserKey, randomUUID(), SIGN_IN_WINDOW_SECONDS),
-        {
-          ...cookieOptions,
-          maxAge: SIGN_IN_WINDOW_SECONDS * 1000,
-        },
-      );
-    }
+    // Keep the same browser budget when extending its identity through this new flow.
+    res.cookie(
+      SIGN_IN_CLIENT_COOKIE,
+      signState(browserKey, browserId(req) ?? randomUUID(), SIGN_IN_WINDOW_SECONDS),
+      {
+        ...cookieOptions,
+        maxAge: SIGN_IN_WINDOW_SECONDS * 1000,
+      },
+    );
     res.cookie(STATE_COOKIE_NAME, signState(deps.sessionSecret, state), {
       ...cookieOptions,
       maxAge: STATE_TTL_SECONDS * 1000,
@@ -322,8 +356,8 @@ export function createAuthRouter(deps: EndUserAuthDeps): Router {
   );
 
   // Citadel sends the browser back here with ?code=&state=. This is a top-level GET navigation,
-  // so every outcome is a redirect: success lands on the app, failure lands on /login with a fixed
-  // error code the login screen turns into copy. The code is exchanged server-to-server (HMAC),
+  // so success lands on the app and a failed login redirects to a fixed error screen.
+  // A temporarily deferred exchange can retry while the same state is valid. The code is exchanged server-to-server (HMAC),
   // tokens go in the tokenStore, and the identity cookie carries no Citadel token — same split as
   // before the migration.
   router.get(
@@ -334,24 +368,28 @@ export function createAuthRouter(deps: EndUserAuthDeps): Router {
       const fail = (code: LoginErrorCode): void => {
         res.redirect(302, `/login?error=${code}`);
       };
-      // The state cookie is single-shot: consumed (and cleared) whether or not the login succeeds.
       const state = callbackState(req);
-      res.clearCookie(STATE_COOKIE_NAME, {
-        path: '/',
-        httpOnly: true,
-        secure: deps.secure,
-        sameSite: 'lax',
-      });
-
+      const clearStateCookie = () =>
+        res.clearCookie(STATE_COOKIE_NAME, {
+          path: '/',
+          httpOnly: true,
+          secure: deps.secure,
+          sameSite: 'lax',
+        });
+      if (!state || !callbackHasCode(req)) {
+        clearStateCookie();
+        fail(state ? 'failed' : 'state');
+        return;
+      }
+      const reservation = reserveTokenExchange();
+      if ('retryAfterSeconds' in reservation) {
+        res.locals.oauthExchangeDeferred = true;
+        res.setHeader('Retry-After', String(reservation.retryAfterSeconds));
+        res.status(429).send('Sign-in is busy. Try again shortly.');
+        return;
+      }
+      clearStateCookie();
       const code = typeof req.query.code === 'string' ? req.query.code : '';
-      if (!state) {
-        fail('state');
-        return;
-      }
-      if (!callbackHasCode(req)) {
-        fail('failed');
-        return;
-      }
 
       let tokenResult: Awaited<ReturnType<CitadelOAuthClient['token']>>;
       try {
@@ -360,6 +398,8 @@ export function createAuthRouter(deps: EndUserAuthDeps): Router {
         // Citadel 403s the exchange for non-staff accounts; everything else is a generic failure.
         fail(err instanceof OAuthError && err.status === 403 ? 'not_staff' : 'failed');
         return;
+      } finally {
+        reservation.release();
       }
 
       const identity = deriveIdentity(tokenResult.profile);
