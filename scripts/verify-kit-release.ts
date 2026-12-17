@@ -16,7 +16,7 @@ export function verifyKitRelease(
   run: Run = runCommand,
 ): string {
   if (!VERSION_PATTERN.test(version) || !parseVersion(version)) {
-    throw new Error('Supply a kit version such as 2026.12.16.5');
+    throw new Error('Supply a kit version such as 2026.12.17.3');
   }
   if (installed !== null && !isNewer(version, installed)) {
     throw new Error('Select a release newer than the installed kit');

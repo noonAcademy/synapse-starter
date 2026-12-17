@@ -85,7 +85,7 @@ describe('latestVersionFetcher', () => {
       .mockResolvedValueOnce(new Response('upstream detail', { status: 403 }))
       .mockResolvedValueOnce(
         Response.json([
-          { tag_name: 'kit-2026.12.16.5', immutable: true, draft: false, prerelease: false },
+          { tag_name: 'kit-2026.12.17.3', immutable: true, draft: false, prerelease: false },
         ]),
       );
     const clock = vi.spyOn(Date, 'now').mockReturnValue(0);
@@ -99,7 +99,7 @@ describe('latestVersionFetcher', () => {
         '[synapse] kit release discovery returned HTTP 403',
       );
       clock.mockReturnValue(60 * 60 * 1000);
-      expect(await latest()).toBe('2026.12.16.5');
+      expect(await latest()).toBe('2026.12.17.3');
       expect(fetchImpl).toHaveBeenCalledTimes(2);
       expect(warn).toHaveBeenCalledOnce();
     } finally {

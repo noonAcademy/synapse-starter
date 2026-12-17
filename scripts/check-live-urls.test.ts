@@ -69,7 +69,7 @@ describe('installed kit instructions', () => {
   it.each([
     'git fetch --depth 1 builder main',
     'git fetch --jobs 4 builder main',
-    'git fetch --no-tags template refs/tags/kit-2026.12.16.5',
+    'git fetch --no-tags template refs/tags/kit-2026.12.17.3',
     'git show --no-color template/main-notes',
     'git show --no-color template/main.notes',
     'git show --no-color "$KIT_COMMIT:UPGRADE.md"',

@@ -98,7 +98,7 @@ Run these commands from the initialized Git directory with an authenticated GitH
 fails. These steps only fetch and verify Git objects.
 
 ```sh
-kit_version=2026.12.16.5
+kit_version=2026.12.17.3
 kit_tag="kit-$kit_version"
 kit_repo=github.com/noonAcademy/synapse-starter
 immutable=$(gh api --hostname github.com "repos/noonAcademy/synapse-starter/releases/tags/$kit_tag" \

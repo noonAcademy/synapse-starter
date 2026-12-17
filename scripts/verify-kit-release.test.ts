@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { verifyKitRelease } from './verify-kit-release.js';
 
-const version = '2026.12.16.5';
+const version = '2026.12.17.3';
 const tag = `kit-${version}`;
 const tagObject = 'a'.repeat(40);
 const commit = 'b'.repeat(40);
@@ -61,7 +61,7 @@ describe('verified kit release', () => {
 
   it('won’t select an installed or older kit', () => {
     const run = mockRelease(metadata);
-    expect(() => verifyKitRelease(version, '2026.12.16.10', run)).toThrow('newer');
+    expect(() => verifyKitRelease(version, '2026.12.17.10', run)).toThrow('newer');
     expect(() => verifyKitRelease(version, version, run)).toThrow('newer');
     expect(run).not.toHaveBeenCalled();
   });
