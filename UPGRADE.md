@@ -20,7 +20,7 @@ back to). The app must keep booting at every step. **Builder-owned paths are unt
 their pages, their `SPEC.md`, their queries, anything the template doesn't ship. And you
 **NEVER push to the template repo** — the `template` remote is read-only, forever.
 
-The only boot/verify exception is an active pending-entry compatibility group: current-main files
+The only boot/verify exception is an active pending-entry compatibility group: files in the verified release
 may intentionally be incomplete between its recipes, so health is required on the final assembled
 tree, never the temporary states inside the group.
 
@@ -56,26 +56,80 @@ When in doubt about a path: it's builder-owned. Skip it and flag it in the repor
     failing on GitHub Packages auth, proceed — the vendoring step of the catch-up entry is
     the cure — and run this gate's boot check immediately after that entry's install step.
 
-- [ ] **Gate 3 — The template remote, read-only.**
-  - A clone's `origin` sometimes still points at the template
-    (`noonAcademy/synapse-starter`). If so: `git remote rename origin template` — rename,
-    don't delete, and don't leave it as `origin` (an accidental `git push origin` must have
-    nowhere to land).
-  - Otherwise, if no `template` remote exists:
-    `git remote add template https://github.com/noonAcademy/synapse-starter.git`
-  - Then `git fetch template main`.
+- [ ] **Gate 3 — Verify and pin an immutable release.** Select the desired stable version
+  from the [template releases](https://github.com/noonAcademy/synapse-starter/releases). Use an
+  authenticated GitHub CLI that supports `gh release verify`. Match the selected tag
+  `kit-<version>` to its verified Git object and check that the peeled commit contains the same
+  version in `TEMPLATE_VERSION` before reading any release instructions or changing clone files.
+  Record the tag and full commit in the upgrade report and keep using that commit if interrupted.
+
+  If the installed kit has the verifier, run
+  `npx --no-install tsx scripts/verify-kit-release.ts <version>` from the clone root and use
+  its output as `KIT_COMMIT`. For an older clone without the verifier, run the
+  [shell verification commands](#verify-the-release-source) inside the existing clone.
+  Set `KIT_COMMIT` to the recorded full hash in each new shell.
+
+  Stop if any step fails, or if the selected version is not newer than the clone's installed kit.
+  Fetch and verification do not install or execute kit code. A clone's `origin` should point to
+  the builder's repository. If it still points to the template, rename it to `template` before
+  upgrading to prevent accidental pushes. You can fetch a release from the canonical URL without
+  creating a remote, and an upgrade never pushes to the template.
+
+## Fresh release setup
+
+Use this path to start a new app or copy SDK files into an existing non-Synapse app. Pick a
+published stable kit from the [template releases](https://github.com/noonAcademy/synapse-starter/releases).
+Start in a new local directory and initialize a temporary Git repository:
+
+```sh
+git init synapse-release-check
+cd synapse-release-check
+```
+
+Run the [shell verification commands](#verify-the-release-source) below. They verify the selected
+release without an installed-version comparison. After they pass, run
+`git switch --detach "${KIT_COMMIT:?}"` to check out the verified source. Use that revision to
+create the separate new app repository or copy the SDK files required by your integration.
+
+### Verify the release source
+
+Run these commands from the initialized Git directory with an authenticated GitHub CLI that supports
+`gh release verify`. Set `kit_version` to the numeric version you selected. Stop if any command
+fails. These steps only fetch and verify Git objects.
+
+```sh
+kit_version=2026.12.17.3
+kit_tag="kit-$kit_version"
+kit_repo=github.com/noonAcademy/synapse-starter
+immutable=$(gh api --hostname github.com "repos/noonAcademy/synapse-starter/releases/tags/$kit_tag" \
+  --jq '.immutable == true and .draft == false and .prerelease == false') &&
+test "$immutable" = true &&
+attested=$(gh release verify "$kit_tag" --repo "$kit_repo" --format json \
+  --jq '.verificationResult.statement.subject[] | select(.name == null or .name == "") | .digest | .sha1 // .sha256') &&
+git fetch --no-tags "https://$kit_repo.git" "refs/tags/$kit_tag" &&
+fetched=$(git rev-parse --verify FETCH_HEAD) &&
+KIT_COMMIT=$(git rev-parse --verify "${fetched}^{commit}") &&
+{ test "$attested" = "$fetched" || test "$attested" = "$KIT_COMMIT"; } &&
+test "$(git show "${KIT_COMMIT:?}:TEMPLATE_VERSION")" = "$kit_version"
+```
 
 ## The loop
 
 1. **Read the local version.** `TEMPLATE_VERSION` at the repo root. **Missing file =
    pre-versioning clone** — your pending list starts at the oldest entry in `UPGRADES.md`
    (the catch-up entry is written for exactly this).
-2. **Read the template's `UPGRADES.md`** (from `template/main` — it lists every version).
+2. **Read the verified release's `UPGRADES.md` and ownership map** using
+   `git show "${KIT_COMMIT:?}:UPGRADES.md"` and `git show "${KIT_COMMIT:?}:.synapse/ownership.json"`.
+   Check the clone's installed ownership map as well. Keep an existing builder-owned path unless
+   the builder explicitly approves the ownership change. Older instructions that name a template
+   branch or say to fetch live mean the verified commit throughout this upgrade.
+   Apply the verified release's [guide ownership rules](UPGRADES.md#guide-ownership-for-pending-recipes)
+   to every pending guide copy and check, including entries outside an active compatibility group.
    Pending = entries **newer than local**. Compare versions numerically, part by part
    (`2026.07.16` → `[2026, 7, 16]`; a `.N` suffix is a fourth part; missing parts are 0).
    Never compare as strings.
 3. **Check `UPGRADES.md` for an active pending-entry compatibility group.** A single-hop copy
-   always lands the file from current `template/main`, not the historical file described by the
+   always lands the file from the verified release commit, regardless of the version named in the
    entry. A later release may therefore declare that a consecutive set of pending recipes must be
    applied atomically when current files depend on a later entry in that set.
    - Apply entries before the group normally.
@@ -89,8 +143,8 @@ When in doubt about a path: it's builder-owned. Skip it and flag it in the repor
      upgrade report.
 4. **Apply other pending entries oldest → newest.** For each entry:
    - Follow its recipe steps **in order**. Every step is an "ensure" — if its guard says
-     the clone already has it, skip it. Copies come from `template/main`
-     (`git checkout template/main -- <path>`); that's the single-hop rule, so a copy step
+     the clone already has it, skip it. Copies come from the one verified commit
+     (`git checkout "${KIT_COMMIT:?}" -- <path>`); that's the single-hop rule, so a copy step
      repeated by a later entry is a harmless no-op.
    - Run the entry's **Verify** section (or `npm run verify` once it exists). **Any red:
      STOP.** Fix only what the upgrade itself broke; if the failure is pre-existing or

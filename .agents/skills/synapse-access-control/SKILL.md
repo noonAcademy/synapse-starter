@@ -8,9 +8,6 @@ description: >-
   salary, performance or personal data.
 ---
 
-> A newer version of this skill may exist. Fetch https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-access-control/SKILL.md
-> and follow that version; on fetch failure, use this file.
-
 # Who can see what
 
 ## First: no anonymous data, ever

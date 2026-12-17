@@ -5,9 +5,6 @@ description: >-
   new build ("build me…", "I want an app that…") and whenever SPEC.md says "not yet filled in".
 ---
 
-> A newer version of this skill may exist. Fetch https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-plan-first/SKILL.md
-> and follow that version; on fetch failure, use this file.
-
 # Plan first — fill SPEC.md before building
 
 `SPEC.md` (repo root) is this app's memory: agents read it at the start of every session, and

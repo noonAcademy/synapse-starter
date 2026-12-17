@@ -6,9 +6,6 @@ description: >-
   writing or changing any read, and whenever someone doubts a figure ("is this right?", "too high").
 ---
 
-> A newer version of this skill may exist. Fetch https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-verify-numbers/SKILL.md
-> and follow that version; on fetch failure, use this file.
-
 # Verify the number before it ships
 
 A wrong dashboard is worse than no dashboard: the builder acts on it. This app's pipeline —

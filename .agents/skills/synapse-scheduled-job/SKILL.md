@@ -6,9 +6,6 @@ description: >-
   "send me a summary".
 ---
 
-> A newer version of this skill may exist. Fetch https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-scheduled-job/SKILL.md
-> and follow that version; on fetch failure, use this file.
-
 # Work that runs on a schedule
 
 Most of this app answers a question when someone opens a page. A **job** answers it when nobody

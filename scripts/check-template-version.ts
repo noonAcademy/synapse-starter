@@ -8,6 +8,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 export type OwnerClass = 'synapse-owned' | 'shared' | 'builder-owned';
 
@@ -95,7 +96,6 @@ function main(): void {
   process.exitCode = 1;
 }
 
-// Same import guard as server/index.ts: tests import the pure functions without running git.
-if (!process.env.VITEST) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main();
 }

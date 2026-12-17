@@ -6,9 +6,6 @@ description: >-
   "show this visually", "make this a dashboard".
 ---
 
-> A newer version of this skill may exist. Fetch https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-chart/SKILL.md
-> and follow that version; on fetch failure, use this file.
-
 # Charts
 
 `<ChartBlock>` is `<ViewBlock>`'s sibling: the same baked read, the same `useView` data-in

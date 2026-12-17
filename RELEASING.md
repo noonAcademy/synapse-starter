@@ -29,6 +29,22 @@ earliest first, so the miss is caught before it costs a round-trip:
 All three are guarded to this repo only (origin/`github.repository` check) and are **not** part of
 `npm run verify` (clones run verify before every deploy; release discipline is not their problem).
 
+## Publish an immutable release
+
+1. Enforce code owner review by a person other than the author, dismissal of stale approvals,
+   approval of the latest push, passing `verify` and template-version checks, no direct pushes
+   and no bypass on `main`. Limit release tag creation and publishing to designated maintainers.
+2. Enable immutable releases in the repository. Make sure the verified commit is the approved
+   merge on `main`, and that its `TEMPLATE_VERSION` matches the new `kit-<version>` tag. Publish
+   a stable GitHub release for that exact commit. The release record is immutable after publication.
+3. Verify the attestation with `gh release verify <tag>` and run the upgrade check in a disposable
+   clone before announcing it. Publish a higher version if a release needs correction. Communicate
+   the affected version to existing clones so builders can move to the replacement.
+
+Clones that still fetch the rulebook from a branch require a one-time migration to a verified
+release. Main branches, draft releases and tags without a published immutable release are not
+upgrade sources.
+
 ## How to bump
 
 1. `TEMPLATE_VERSION` is `YYYY.MM.DD` (today's date). If today already shipped, suffix it:
@@ -44,9 +60,7 @@ All three are guarded to this repo only (origin/`github.repository` check) and a
 4. If the PR changes the **rules** so they start assuming code or files an older clone lacks
    (AGENTS.md or a skill now references a file, script, or endpoint the previous kit didn't
    ship), update the **kit-compatibility header** at the top of `AGENTS.md` to the version
-   you just bumped to, in the same PR. Agents fetch these rules live, so a stale clone will
-   read them: the header is what tells that clone's agent to offer an upgrade instead of
-   following rules its kit can't satisfy. The pre-push gate's bump is the natural moment to
+   you just bumped to, in the same PR. The header ties the installed rulebook to a minimum runtime kit. The pre-push gate's bump is the natural moment to
    check this. (Purely additive rule changes that any older kit can follow don't need a
    header move.)
 

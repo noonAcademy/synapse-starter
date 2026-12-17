@@ -12,10 +12,9 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 2. **Versions are `YYYY.MM.DD`**, with a `.N` suffix when one day ships twice
    (`2026.07.16`, then `2026.07.16.2`). Compare versions **numerically, part by part** —
    never as strings (`.10` sorts after `.2`).
-3. **Single hop.** Recipe file copies come from the template's **current `main`** — there are
-   no per-version snapshots. When several entries are pending, their copy steps naturally
-   converge on the same files; run every entry's *commands and guided edits* in order
-   (oldest pending → newest), and let the copies land wherever they land.
+3. **Single hop.** Copy files for every pending recipe from one verified release commit
+   (`KIT_COMMIT`). Use that commit when an older copy step or compatibility note names a
+   template branch. Run each entry's *commands and guided edits* from oldest pending to newest.
 4. **Every step is an "ensure", not a "do".** Recipes are idempotent: each step states its
    guard ("if X is absent…", "if the file still contains Y…") and skips itself when already
    satisfied. A clone of unknown vintage — or a re-run after a failure — must be safe.
@@ -25,12 +24,58 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 
 ---
 
+## Guide ownership for pending recipes
+
+Apply this rule to every guide copy, including the `2026.12.17.3` preparation and the recipes
+before, inside, and after a compatibility group. It covers root guides (`AGENTS.md`, `replit.md`,
+`README.md`, `UPGRADE.md`, `UPGRADES.md`, `RELEASING.md`, `INTEGRATE.md` and `MIGRATE-SYNC.md`)
+and paths under `.agents/skills/` and `skill/`.
+
+Read the clone's installed ownership map before selecting files and keep its builder exceptions
+through any later map update. If the clone has no map, install the pinned one first. For a named
+guide, confirm that exact file exists in `KIT_COMMIT`. Replace each guide directory in an older
+copy command with the individual files in that directory at `KIT_COMMIT`, using `git ls-tree`.
+Copy only the paths classified as Synapse-owned by both maps, including missing files they both
+classify as Synapse-owned. Preserve builder-owned, shared, and customized guide paths. Skip the
+guide copy when no paths qualify. Keep the other copies, guided edits, and restores in each recipe.
+
+Apply historical checks for released guide text or links to paths selected for the managed copy,
+including guides already at the verified release. For preserved guides, confirm that the builder's
+content and any existing routes are intact. The clone's `npm run check:urls` checks every released
+guide the installed map classifies as Synapse-owned, including a customized guide kept during the
+copy. If that check reports a legacy mutable reference, preserve the file and get the builder's
+approval to update the reference or to record the exact path as builder-owned if the builder owns
+it. Follow the existing ownership approval process in [UPGRADE.md](UPGRADE.md#the-loop) and rerun
+verification after the approved change. Keep template-owned guide retirements, and preserve
+builder-owned files in retired directories. Runtime, theme, and rendered visual checks still apply.
+
 ## Pending-entry compatibility groups
 
-Read this section before starting the oldest pending recipe. It is current upgrade metadata, not a
-historical entry: under the single-hop law, a copy in an old recipe lands today's file, and that file
-can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group changes
-checkpointing. Entries outside a declared group keep their own verification and commit.
+When `2026.12.17.3` is pending, copy the local guides from its step 2 and the three checker files
+from its step 3 (`scripts/check-live-urls.ts`, `scripts/check-live-urls.test.ts`, and
+`scripts/check-template-version.ts`) together before applying older recipes. Keep the clone's
+installed version and preserve builder ownership exceptions when any older step copies the
+ownership map. The normal version checkpoints still apply.
+
+Use these verification replacements for the selected local-guidance release, inside or outside
+a compatibility group. Keep the other checks in each entry.
+
+- **`2026.08.02.4`** — Require `npm run verify` and `npm run check:urls` to pass. For a
+  release-owned `replit.md`, confirm its local rulebook link with
+  `grep -Fq 'Read the local [AGENTS.md](AGENTS.md)' replit.md`. For a builder-owned bootstrap,
+  confirm its preserved route works. Keep the kit compatibility header check for a
+  release-owned `AGENTS.md`.
+- **`2026.08.02.4`–`.6`** — Use `npm run check:urls` for the shipped local guides in place of
+  the old fetch-live skill headers and their exact counts. Keep the visual checks in `.5` and `.6`.
+- **`2026.12.09.4`** — If both design guides are installed from the release, verify that local
+  `SKILL.md` links to `brand.md`. Check the shipped typography guidance for each installed release
+  guide. For a preserved guide, verify the builder's existing content and route. Keep the rendered
+  hint and decorative typography checks and the other visual checks.
+
+Read this section before starting the oldest pending recipe. It is current upgrade metadata.
+Under the single-hop law, a copy in an old recipe uses the file from the selected release, and that
+file can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group
+changes checkpointing. Entries outside a declared group keep their own verification and commit.
 
 ### Proven Routes integrated rollout — `2026.07.16` through `2026.12.17`
 
@@ -58,13 +103,19 @@ path exists. Use `git cat-file -e <branch-point>:<path>` as the guard before `gi
 clone without `noon.css` is valid. Keep an existing `.synapse-theme-old.css.local` or
 `.synapse-noon-old.css.local` from a retry instead of replacing it. These saves protect the
 builder's face colour, custom tokens, `@font-face` declarations and effective palette before any
-current-main copy lands.
+copy from the verified release lands.
 
 Apply the grouped recipes oldest → newest, with only these replacements:
 
-1. In the `2026.07.16` broad copy, copy the current `UPGRADE.md` and `UPGRADES.md` but leave the
-   branch-point `TEMPLATE_VERSION` in place until the atomic group succeeds. A missing version stays
-   missing until then. Every other catch-up copy, restore and guided edit still runs.
+1. In the `2026.07.16` broad copy, use the guide ownership rule above for `UPGRADE.md`, `UPGRADES.md`,
+   and all other guide paths. Leave the branch-point `TEMPLATE_VERSION` in place until the atomic
+   group succeeds. A missing version stays missing until then. Replace the `.github` directory
+   copy with individual paths from the verified `KIT_COMMIT`. If the clone has no installed
+   ownership map, install the map from `KIT_COMMIT` as directed by `2026.12.17.3` step 2. Before
+   copying, select only paths classified as Synapse-owned by both the pinned and installed maps.
+   Always exclude `.github/CODEOWNERS` from this catch-up, even if it is absent or both maps classify
+   it as Synapse-owned. Preserve builder-owned, shared and customized `.github` files. Every other
+   catch-up copy, restore and guided edit still runs.
 2. Do not invent an intermediate chart palette in the `2026.08.02.5` shared `theme.css` edit.
    Branch-point custom chart tokens are already in the saved effective theme; missing chart roles
    come from current `noon.css` during the final `2026.12.09` reconciliation.
@@ -73,7 +124,7 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    builder's approval, while preserving restores the branch-point effective theme beneath the new
    import. All Synapse-owned copies and every other guided edit still run in their original order.
 4. For `2026.11.24.6`, do not ask a second Ink & Light question and do not perform its shared
-   `theme.css` migration. Its Synapse-owned copy remains an idempotent current-main copy. The final
+   `theme.css` migration. Its Synapse-owned copy still comes from the verified release. The final
    choice and saved branch-point files are handled by `2026.12.09`.
 5. Apply the Metrics Hub recipe in order and continue through the session recipe. This replaces
    the Metrics Hub entry's instruction to finish the group there. Defer verification, version changes
@@ -83,10 +134,9 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    - Defer every intermediate exact `TEMPLATE_VERSION` value (`2026.07.16`, `2026.11.17`,
      `2026.11.23`, `2026.11.24`, or any grouped entry); none is checked or replaced while the
      branch-point value is intentionally still present.
-   - `2026.08.02.4`–`.6`: replace exact counts based on the former
-     `"A newer version of this skill may exist"` header with current `npm run check:urls` plus the
-     live-header checks in `2026.12.09.4`. The visual-check removal and `npm run visual` behavior
-     remain required.
+   - Apply the local-guide verification replacements above for `2026.08.02.4`–`.6` and
+     `2026.12.09.4`. The retirement of the template-owned visual-check guide and `npm run visual`
+     behavior remain required.
    - Defer every grouped `npm run check:release` until the final version is set in step 6.
    - `2026.11.24.3`: replace "theme.css sets only `--app-face`", the `--color-primary: #ff0000`
      rejection test, and the unconditional Noon-colours/IBM-font browser assertion with the current
@@ -104,6 +154,32 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    `2026.12.17`, verify that exact value, and run `npm run check:release`. Only then make one
    `kit upgrade: 2026.12.17` commit whose report lists every grouped entry. (The `2026.12.09.4`
    exact-value check is deferred like the other intermediate values in step 5.)
+
+---
+
+## 2026.12.17.3 — install kit guidance from an immutable release
+
+The rulebook and skills are read from the local kit. Upgrade downloads are pinned to the
+attested commit of a published immutable release. The console discovers new versions only
+from published immutable release metadata.
+
+### Recipe
+
+1. Verify and pin this release using the bootstrap steps in [UPGRADE.md](UPGRADE.md).
+   Keep that same commit for all remaining steps.
+2. Install the release's ownership map if the clone has none. In an existing map, add the exact
+   `.github/CODEOWNERS` builder-owned exception if absent and keep the rest of the clone's
+   ownership entries. Ensure the eligible root and skill guides match the pinned release using
+   the guide ownership rule above.
+3. Ensure `scripts/check-live-urls.ts`, `scripts/check-live-urls.test.ts`,
+   `scripts/check-template-version.ts`, `scripts/verify-kit-release.ts`,
+   `scripts/verify-kit-release.test.ts`, `server/kit.ts`, and `server/kit.test.ts` match the
+   pinned release. The URL check covers the released guides and respects builder-owned guide
+   paths. Do not copy the template's `.github/CODEOWNERS` into a clone.
+4. Run `npm run verify`. Check local skill links in released guides and verify preserved guide
+   content and routes as described in the guide ownership rule. For a release-owned bootstrap,
+   confirm `replit.md` links to the installed `AGENTS.md`. Verify the console only offers updates
+   published as immutable releases.
 
 ---
 

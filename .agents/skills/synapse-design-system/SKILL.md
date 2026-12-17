@@ -6,11 +6,7 @@ description: >-
   shadows, header facets, the Noon logo and app token overrides. Use for any UI work.
 ---
 
-> Fetch the live copy before use:
-> https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-design-system/SKILL.md
-> Fetch its companion guide too:
-> https://raw.githubusercontent.com/noonAcademy/synapse-starter/main/.agents/skills/synapse-design-system/brand.md
-> On fetch failure, use this file and the local [`brand.md`](brand.md).
+Use the local [brand guide](brand.md) with this skill.
 
 # Proven Routes for Synapse
 

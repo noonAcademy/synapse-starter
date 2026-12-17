@@ -65,5 +65,5 @@
     "client/index.html",
     ".replit"
   ],
-  "builderOwned": ["client/app/**", "server/queries/**", "SPEC.md"]
+  "builderOwned": ["client/app/**", "server/queries/**", ".github/CODEOWNERS", "SPEC.md"]
 }

@@ -59,21 +59,62 @@ describe('buildKit', () => {
 });
 
 describe('latestVersionFetcher', () => {
-  it('returns the trimmed version and caches it', async () => {
-    const fetchImpl = vi.fn(async () => ({ ok: true, text: async () => '2026.07.22\n' }));
+  it('returns and caches the highest immutable stable version', async () => {
+    const stable = { immutable: true, draft: false, prerelease: false };
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      json: async () => [
+        { ...stable, tag_name: `kit-2026.07.22.${Number.MAX_SAFE_INTEGER + 1}` },
+        { ...stable, tag_name: 'kit-2026.07.22.2' },
+        { ...stable, tag_name: 'kit-2026.07.22.10' },
+        { ...stable, tag_name: 'kit-2026.08.01', draft: true },
+        { ...stable, tag_name: 'kit-2026.08.02', prerelease: true },
+        { ...stable, tag_name: 'kit-2026.08.03', immutable: false },
+        { ...stable, tag_name: 'other-release' },
+      ],
+    }));
     const latest = latestVersionFetcher(fetchImpl as unknown as typeof fetch, 'https://x/');
-    expect(await latest()).toBe('2026.07.22');
-    expect(await latest()).toBe('2026.07.22');
+    expect(await latest()).toBe('2026.07.22.10');
+    expect(await latest()).toBe('2026.07.22.10');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('returns null on network failure, non-OK, or a non-version body', async () => {
+  it('shares concurrent lookups and logs only one HTTP status during the cache window', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('upstream detail', { status: 403 }))
+      .mockResolvedValueOnce(
+        Response.json([
+          { tag_name: 'kit-2026.12.17.3', immutable: true, draft: false, prerelease: false },
+        ]),
+      );
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(0);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const latest = latestVersionFetcher(fetchImpl);
+      expect(await Promise.all([latest(), latest(), latest()])).toEqual([null, null, null]);
+      expect(await latest()).toBeNull();
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        '[synapse] kit release discovery returned HTTP 403',
+      );
+      clock.mockReturnValue(60 * 60 * 1000);
+      expect(await latest()).toBe('2026.12.17.3');
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+      clock.mockRestore();
+    }
+  });
+
+  it('returns null on network failure or a non-version body', async () => {
     for (const impl of [
       async () => {
         throw new Error('offline');
       },
-      async () => ({ ok: false, text: async () => '' }),
-      async () => ({ ok: true, text: async () => 'Not Found' }),
+      async () => ({ ok: true, json: async () => 'Not Found' }),
+      async () => ({ ok: true, json: async () => [] }),
     ]) {
       const latest = latestVersionFetcher(impl as unknown as typeof fetch, 'https://x/');
       expect(await latest()).toBeNull();
