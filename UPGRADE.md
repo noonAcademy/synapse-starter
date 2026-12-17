@@ -123,6 +123,8 @@ test "$(git show "${KIT_COMMIT:?}:TEMPLATE_VERSION")" = "$kit_version"
    Check the clone's installed ownership map as well. Keep an existing builder-owned path unless
    the builder explicitly approves the ownership change. Older instructions that name a template
    branch or say to fetch live mean the verified commit throughout this upgrade.
+   Apply the verified release's [guide ownership rules](UPGRADES.md#guide-ownership-for-pending-recipes)
+   to every pending guide copy and check, including entries outside an active compatibility group.
    Pending = entries **newer than local**. Compare versions numerically, part by part
    (`2026.07.16` → `[2026, 7, 16]`; a `.N` suffix is a fourth part; missing parts are 0).
    Never compare as strings.
