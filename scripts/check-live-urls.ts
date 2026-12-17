@@ -23,7 +23,7 @@ export function knowledgeFiles(): string[] {
 }
 
 const REMOTE_INSTRUCTIONS =
-  /https:\/\/(?:raw\.githubusercontent\.com\/|(?:api\.)?github\.com\/(?:repos\/)?noonAcademy\/synapse-starter\/(?:blob|raw|tree|contents)\/)|git\s+(?:(?:fetch|pull)\s+template\s+(?:refs\/heads\/)?main|(?:checkout|show)\s+template\/main)/i;
+  /https:\/\/(?:raw\.githubusercontent\.com\/noonAcademy\/synapse-starter\/|(?:api\.)?github\.com\/(?:repos\/)?noonAcademy\/synapse-starter\/(?:blob|raw|tree|contents)\/)|git\s+(?:(?:fetch|pull)\s+template\s+(?:refs\/heads\/)?main|(?:checkout|show)\s+template\/main)/i;
 
 export function checkLocal(files: ReadonlyMap<string, string>): string[] {
   return Array.from(files).flatMap(([file, contents]) =>

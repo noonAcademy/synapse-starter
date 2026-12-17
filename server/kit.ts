@@ -72,8 +72,8 @@ export function readTemplateVersion(path: string): string | null {
   }
 }
 
-// Fail-silent fetch of the template's current version, cached for an hour so the Home tab
-// doesn't hit GitHub on every load. Injectable fetch for tests.
+// Keep failed discovery out of the UI. Cache results and share concurrent lookups to limit
+// GitHub API requests, and log only an HTTP status when GitHub returns a failure response.
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 3_000;
 
@@ -82,8 +82,9 @@ export function latestVersionFetcher(
   url: string = TEMPLATE_RELEASES_URL,
 ): () => Promise<string | null> {
   let cached: { value: string | null; at: number } | null = null;
-  return async () => {
-    if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
+  let inFlight: Promise<string | null> | null = null;
+
+  async function fetchVersion(): Promise<string | null> {
     let value: string | null = null;
     try {
       const res = await fetchImpl(url, {
@@ -93,11 +94,21 @@ export function latestVersionFetcher(
       });
       if (res.ok) {
         value = newestReleasedVersion(await res.json());
+      } else {
+        console.warn(`[synapse] kit release discovery returned HTTP ${res.status}`);
       }
     } catch {
       value = null; // offline / GitHub down / timeout — the notice just doesn't show
     }
     cached = { value, at: Date.now() };
     return value;
+  }
+
+  return async () => {
+    if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
+    inFlight ??= fetchVersion().finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
   };
 }

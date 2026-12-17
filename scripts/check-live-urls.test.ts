@@ -13,6 +13,16 @@ describe('installed kit instructions', () => {
     ).toEqual([]);
   });
 
+  it('allows a builder skill to reference a different repository', () => {
+    const files = new Map([
+      [
+        '.agents/skills/app-style/SKILL.md',
+        'See https://raw.githubusercontent.com/example/team-guide/main/style.md and https://raw.githubusercontent.com/noonAcademy/synapse-starter-examples/main/README.md',
+      ],
+    ]);
+    expect(checkLocal(files)).toEqual([]);
+  });
+
   it('rejects a live file URL or branch checkout at the line where it appears', () => {
     const files = new Map([
       [

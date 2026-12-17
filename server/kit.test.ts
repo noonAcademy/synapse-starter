@@ -79,12 +79,40 @@ describe('latestVersionFetcher', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('returns null on network failure, non-OK, or a non-version body', async () => {
+  it('shares concurrent lookups and logs only one HTTP status during the cache window', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('upstream detail', { status: 403 }))
+      .mockResolvedValueOnce(
+        Response.json([
+          { tag_name: 'kit-2026.12.16.2', immutable: true, draft: false, prerelease: false },
+        ]),
+      );
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(0);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const latest = latestVersionFetcher(fetchImpl);
+      expect(await Promise.all([latest(), latest(), latest()])).toEqual([null, null, null]);
+      expect(await latest()).toBeNull();
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        '[synapse] kit release discovery returned HTTP 403',
+      );
+      clock.mockReturnValue(60 * 60 * 1000);
+      expect(await latest()).toBe('2026.12.16.2');
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+      clock.mockRestore();
+    }
+  });
+
+  it('returns null on network failure or a non-version body', async () => {
     for (const impl of [
       async () => {
         throw new Error('offline');
       },
-      async () => ({ ok: false, json: async () => [] }),
       async () => ({ ok: true, json: async () => 'Not Found' }),
       async () => ({ ok: true, json: async () => [] }),
     ]) {
