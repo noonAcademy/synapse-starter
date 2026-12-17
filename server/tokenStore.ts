@@ -3,9 +3,7 @@
 // holds a Citadel credential.
 //
 // POC: in-memory only. A process restart drops every entry, so the tokens are gone even though the
-// signed identity cookie survives. That's acceptable for v1 because reads are still app-wide (the
-// per-user token isn't consumed by any read yet). Future hardening: a durable store, and treating a
-// missing entry as "force re-auth" once per-user reads land.
+// signed identity cookie survives. A session without its stored token pair must sign in again.
 
 export interface StoredTokens {
   accessToken: string;
@@ -17,6 +15,7 @@ export interface StoredTokens {
 }
 
 export interface TokenStore {
+  // Return the same record until set/delete, so refresh can detect concurrent invalidation.
   get(sessionId: string): StoredTokens | undefined;
   set(sessionId: string, tokens: StoredTokens): void;
   delete(sessionId: string): void;

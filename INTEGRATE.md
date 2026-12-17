@@ -323,6 +323,13 @@ Login is **rejected** until the app's deployed callback URL is whitelisted. A hu
 
    Response is **nested**: `{ "token": { "accessToken", "refreshToken", "type": "Bearer", "expiresIn" }, "profile": { ... } }`.
 
+   The first sign-in issues a signed browser identifier. Returning browsers have separate limits for
+   sign-in initiation and callbacks, including when they share a proxy. Each running app starts with
+   30 exchange permits, refills one permit per second and allows 12 exchanges in progress. A busy
+   exchange returns `429` with a short `Retry-After` and keeps its authorization state for retry.
+   These limits work on Replit and reset when the app restarts. If your hosting platform supports
+   ingress controls, add them for extra protection across app instances.
+
 3. **Refresh** — HMAC headers again, path signed is `/api/oauth/refresh`:
 
    ```text
@@ -330,7 +337,11 @@ Login is **rejected** until the app's deployed callback URL is whitelisted. A hu
    body: { "refreshToken": "<stored refresh token>" }     ← camelCase
    ```
 
-   Response is **flat**: `{ "accessToken": "...", "refreshToken": "..." }`. Refresh tokens are single-use — the old one is consumed and a new one returned; always overwrite both. `401` means the session is dead: send the user through login again.
+   Response is **flat**: `{ "accessToken": "...", "refreshToken": "...", "type": "Bearer", "expiresIn": 600 }`.
+   Refresh tokens are single-use, so always replace the stored pair. If a refresh succeeds without a
+   usable expiry, the session keeps the new refresh token for retry and stays unavailable until
+   Citadel returns a usable access lifetime. Citadel refresh responses `400` and `401` end the
+   stored session and require sign-in again. Temporary provider failures can be retried.
 
 4. **GraphQL calls on behalf of the user** — dual headers, both required:
 

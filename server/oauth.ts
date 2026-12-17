@@ -53,11 +53,13 @@ export type OAuthRefreshResult = OAuthTokens;
 export class OAuthError extends Error {
   readonly status: number;
   readonly operation: string;
-  constructor(message: string, status: number, operation: string) {
+  readonly code?: string;
+  constructor(message: string, status: number, operation: string, code?: string) {
     super(message);
     this.name = 'OAuthError';
     this.status = status;
     this.operation = operation;
+    this.code = code;
   }
 }
 
@@ -124,7 +126,8 @@ async function signedPost(cfg: CitadelOAuthConfig, path: string, body: unknown):
   });
   const data = await readJson(res);
   if (!res.ok) {
-    throw new OAuthError(errorMessage(data, operation, res.status), res.status, operation);
+    const code = isObject(data) && typeof data.error === 'string' ? data.error : undefined;
+    throw new OAuthError(errorMessage(data, operation, res.status), res.status, operation, code);
   }
   return data;
 }

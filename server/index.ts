@@ -22,6 +22,7 @@ import { formatCostWarnings } from './query-cost.js';
 import { runRead } from './reads.js';
 import { readsFreshness, registryFetcher } from './registry.js';
 import { chooseBrowseTables } from './registryParse.js';
+import { asyncRoute, handleRequestError } from './request-errors.js';
 import { buildSetup, readSpecText } from './setup.js';
 import {
   appOauthRedirectUri,
@@ -111,54 +112,66 @@ export function buildApp(opts: {
     // raw text), else the committed snapshot. The live parse is trusted only when it yields at
     // least as many tables as the snapshot — a short parse (registry format drift) falls back to
     // the snapshot rather than showing a truncated list. X-Tables-Source says which one you got.
-    app.get('/__synapse/tables', async (_req, res) => {
-      const snapshot = projectTables();
-      try {
-        const { status, text } = await getRegistry();
-        const { tables, source } = chooseBrowseTables({ source: status.source, text }, snapshot);
-        res.setHeader('x-tables-source', source);
-        res.json(tables);
-      } catch (err) {
-        console.error(
-          '[synapse] tables route fell back to snapshot:',
-          err instanceof Error ? err.message : err,
-        );
-        res.setHeader('x-tables-source', 'snapshot');
-        res.json(snapshot);
-      }
-    });
+    app.get(
+      '/__synapse/tables',
+      asyncRoute(async (_req, res) => {
+        const snapshot = projectTables();
+        try {
+          const { status, text } = await getRegistry();
+          const { tables, source } = chooseBrowseTables({ source: status.source, text }, snapshot);
+          res.setHeader('x-tables-source', source);
+          res.json(tables);
+        } catch (err) {
+          console.error(
+            '[synapse] tables route fell back to snapshot:',
+            err instanceof Error ? err.message : err,
+          );
+          res.setHeader('x-tables-source', 'snapshot');
+          res.json(snapshot);
+        }
+      }),
+    );
 
     // The registry as TEXT, live from Citadel when reachable (ETag-revalidated per request),
     // else the committed snapshot — the agent's freshest source when writing SQL (the SQL
     // skill curls this). X-Registry-Source/-Reason say which one you got. Workspace-only,
     // like every /__synapse route: a deployed app never fetches the registry at runtime.
-    app.get('/__synapse/registry', async (_req, res) => {
-      try {
-        const { status, text } = await getRegistry();
-        res.setHeader('x-registry-source', status.source);
-        if (status.reason) res.setHeader('x-registry-reason', status.reason);
-        res.type('text/plain').send(text);
-      } catch (err) {
-        console.error('[synapse] registry route failed:', err instanceof Error ? err.message : err);
-        res.status(500).json({ error: 'registry failed' });
-      }
-    });
+    app.get(
+      '/__synapse/registry',
+      asyncRoute(async (_req, res) => {
+        try {
+          const { status, text } = await getRegistry();
+          res.setHeader('x-registry-source', status.source);
+          if (status.reason) res.setHeader('x-registry-reason', status.reason);
+          res.type('text/plain').send(text);
+        } catch (err) {
+          console.error(
+            '[synapse] registry route failed:',
+            err instanceof Error ? err.message : err,
+          );
+          res.status(500).json({ error: 'registry failed' });
+        }
+      }),
+    );
 
     // Freshness only (no text): the Get data tab's quiet source banner, the stamp an agent
     // copies into a baked read's `registryVersion` (skill/SKILL.md "Bake the read"), and the
     // per-read staleness verdicts behind the Home tab's quiet stale-reads notice.
-    app.get('/__synapse/registry/status', async (_req, res) => {
-      try {
-        const { status } = await getRegistry();
-        res.json({ ...status, reads: readsFreshness(status.stamp, listBakedQueries()) });
-      } catch (err) {
-        console.error(
-          '[synapse] registry status failed:',
-          err instanceof Error ? err.message : err,
-        );
-        res.status(500).json({ error: 'registry status failed' });
-      }
-    });
+    app.get(
+      '/__synapse/registry/status',
+      asyncRoute(async (_req, res) => {
+        try {
+          const { status } = await getRegistry();
+          res.json({ ...status, reads: readsFreshness(status.stamp, listBakedQueries()) });
+        } catch (err) {
+          console.error(
+            '[synapse] registry status failed:',
+            err instanceof Error ? err.message : err,
+          );
+          res.status(500).json({ error: 'registry status failed' });
+        }
+      }),
+    );
 
     // Catalogued event types the SDK knows about (read-only).
     app.get('/__synapse/catalog', (_req, res) => {
@@ -187,41 +200,50 @@ export function buildApp(opts: {
     // Kit-update discovery for the Home tab: local TEMPLATE_VERSION vs the public template
     // repo's current one (fetched fail-silent, cached ~1h in latestVersion's closure). A newer
     // template renders as a quiet notice, never a red check — and never blocks anything.
-    app.get('/__synapse/kit', async (_req, res) => {
-      const local = readTemplateVersion(resolve(here, '../TEMPLATE_VERSION'));
-      res.json(buildKit({ local, latest: await latestVersion() }));
-    });
+    app.get(
+      '/__synapse/kit',
+      asyncRoute(async (_req, res) => {
+        const local = readTemplateVersion(resolve(here, '../TEMPLATE_VERSION'));
+        res.json(buildKit({ local, latest: await latestVersion() }));
+      }),
+    );
 
     // Run the repo's verify chain (typecheck -> lint -> tests) and report per-step results for
     // the console's verify chip. A failing step is a normal 200 response, and concurrent
     // requests share one in-flight run (verify.ts). The try/catch exists for the same reason as
     // the read route's below: verifyRunner.run() never rejects, but that guarantee shouldn't be
     // load-bearing for Express 4's error handling.
-    app.get('/__synapse/verify', async (_req, res) => {
-      try {
-        res.json(await verifyRunner.run());
-      } catch (err) {
-        console.error('[synapse] verify route failed:', err instanceof Error ? err.message : err);
-        res.status(500).json({ error: 'verify failed to run' });
-      }
-    });
+    app.get(
+      '/__synapse/verify',
+      asyncRoute(async (_req, res) => {
+        try {
+          res.json(await verifyRunner.run());
+        } catch (err) {
+          console.error('[synapse] verify route failed:', err instanceof Error ? err.message : err);
+          res.status(500).json({ error: 'verify failed to run' });
+        }
+      }),
+    );
 
     // Run one baked read (cache -> athenaQuery -> rows). runRead never rejects (read failures
     // become an `error` field), but Express 4 doesn't forward a rejected async handler to error
     // middleware, so the try/catch keeps that guarantee from resting on runRead's discipline.
-    app.get('/__synapse/reads/:name', async (req, res) => {
-      try {
-        const result = await runRead(asAthenaClient(synapse), req.params.name);
-        if (!result) {
-          res.status(404).json({ error: `unknown read: ${req.params.name}` });
-          return;
+    app.get(
+      '/__synapse/reads/:name',
+      asyncRoute<{ name: string }>(async (req, res) => {
+        try {
+          const result = await runRead(asAthenaClient(synapse), req.params.name);
+          if (!result) {
+            res.status(404).json({ error: `unknown read: ${req.params.name}` });
+            return;
+          }
+          res.json(result);
+        } catch (err) {
+          console.error('[synapse] read route failed:', err instanceof Error ? err.message : err);
+          res.status(500).json({ error: 'read failed' });
         }
-        res.json(result);
-      } catch (err) {
-        console.error('[synapse] read route failed:', err instanceof Error ? err.message : err);
-        res.status(500).json({ error: 'read failed' });
-      }
-    });
+      }),
+    );
 
     // Run one throwaway, read-only SELECT — the cross-check primitive behind the
     // synapse-verify-numbers skill. Uncached and unregistered: this is how an agent proves a
@@ -230,15 +252,19 @@ export function buildApp(opts: {
     // Workspace-only like every /__synapse route, so no deployment ever exposes ad-hoc SQL.
     // runProbe never rejects — bad SQL comes back as an `error` field — but the try/catch keeps
     // this route's 500-free guarantee from resting on that discipline (as above).
-    app.post('/__synapse/probe', express.json(), async (req, res) => {
-      const sql = typeof req.body?.sql === 'string' ? req.body.sql : '';
-      try {
-        res.json(await runProbe(asAthenaClient(synapse), sql));
-      } catch (err) {
-        console.error('[synapse] probe route failed:', err instanceof Error ? err.message : err);
-        res.status(500).json({ error: 'probe failed' });
-      }
-    });
+    app.post(
+      '/__synapse/probe',
+      express.json(),
+      asyncRoute(async (req, res) => {
+        const sql = typeof req.body?.sql === 'string' ? req.body.sql : '';
+        try {
+          res.json(await runProbe(asAthenaClient(synapse), sql));
+        } catch (err) {
+          console.error('[synapse] probe route failed:', err instanceof Error ? err.message : err);
+          res.status(500).json({ error: 'probe failed' });
+        }
+      }),
+    );
   }
 
   // Read API for the shipped app. Unlike /__synapse/* (workspace-only), these are mounted in EVERY
@@ -263,66 +289,74 @@ export function buildApp(opts: {
     );
   });
 
-  app.get('/api/views/:name', async (req, res) => {
-    try {
-      // Checked BEFORE the read runs: a refused viewer must not cost an Athena query, and the
-      // 403 must not depend on whether the query happened to succeed. 404 for an unknown view is
-      // answered first so a restricted name isn't distinguishable from a nonexistent one by
-      // status code alone.
-      const decision = canAccessView(req.params.name, req.noonUser?.email ?? null, enforceAccess);
-      if (!decision.allowed) {
-        console.warn(
-          `[synapse] denied ${req.params.name} to ${req.noonUser?.email ?? 'anonymous'} (needs: ${decision.requiredRoles.join(', ')})`,
-        );
-        res.status(403).json({ error: 'You do not have access to this data.' });
-        return;
+  app.get(
+    '/api/views/:name',
+    asyncRoute<{ name: string }>(async (req, res) => {
+      try {
+        // Checked BEFORE the read runs: a refused viewer must not cost an Athena query, and the
+        // 403 must not depend on whether the query happened to succeed. 404 for an unknown view is
+        // answered first so a restricted name isn't distinguishable from a nonexistent one by
+        // status code alone.
+        const decision = canAccessView(req.params.name, req.noonUser?.email ?? null, enforceAccess);
+        if (!decision.allowed) {
+          console.warn(
+            `[synapse] denied ${req.params.name} to ${req.noonUser?.email ?? 'anonymous'} (needs: ${decision.requiredRoles.join(', ')})`,
+          );
+          res.status(403).json({ error: 'You do not have access to this data.' });
+          return;
+        }
+        const result = await runRead(asAthenaClient(synapse), req.params.name);
+        if (!result) {
+          res.status(404).json({ error: `unknown view: ${req.params.name}` });
+          return;
+        }
+        res.json(result);
+      } catch (err) {
+        console.error('[synapse] view route failed:', err instanceof Error ? err.message : err);
+        res.status(500).json({ error: 'view failed' });
       }
-      const result = await runRead(asAthenaClient(synapse), req.params.name);
-      if (!result) {
-        res.status(404).json({ error: `unknown view: ${req.params.name}` });
-        return;
-      }
-      res.json(result);
-    } catch (err) {
-      console.error('[synapse] view route failed:', err instanceof Error ? err.message : err);
-      res.status(500).json({ error: 'view failed' });
-    }
-  });
+    }),
+  );
 
   // Public event API for the shipped app — the events-out primitive (client/sendEvent.ts). Any
   // interaction can report to Noon by POSTing { type, payload }; the server holds the app secret and
   // calls synapse.publishEvent, so the client never sees it. Behind the access gate like every
   // route (only a signed-in user, or the builder in the workspace, can send). The event type must already exist — a
   // built-in, or one the agent declared at build time; this route publishes, it does not declare.
-  app.post('/api/events', express.json(), async (req, res) => {
-    const type = typeof req.body?.type === 'string' ? req.body.type.trim() : '';
-    const rawPayload = (req.body as { payload?: unknown } | undefined)?.payload;
-    const payload =
-      rawPayload && typeof rawPayload === 'object' ? (rawPayload as Record<string, unknown>) : {};
+  app.post(
+    '/api/events',
+    express.json(),
+    asyncRoute(async (req, res) => {
+      const type = typeof req.body?.type === 'string' ? req.body.type.trim() : '';
+      const rawPayload = (req.body as { payload?: unknown } | undefined)?.payload;
+      const payload =
+        rawPayload && typeof rawPayload === 'object' ? (rawPayload as Record<string, unknown>) : {};
 
-    if (!type) {
-      res.status(400).json({ error: 'an event "type" is required' });
-      return;
-    }
-    if (!synapse) {
-      res.status(503).json({ error: 'not connected to Noon yet — add your app secrets' });
-      return;
-    }
+      if (!type) {
+        res.status(400).json({ error: 'an event "type" is required' });
+        return;
+      }
+      if (!synapse) {
+        res.status(503).json({ error: 'not connected to Noon yet — add your app secrets' });
+        return;
+      }
 
-    try {
-      // publishEvent is typed to built-in catalog types; declared types are runtime strings, so we
-      // publish the caller's type through a string-accepting view of the same method.
-      const publish = synapse.publishEvent as (
-        t: string,
-        p: Record<string, unknown>,
-      ) => Promise<PublishEventResult>;
-      res.json(await publish(type, payload));
-    } catch (err) {
-      console.error('[synapse] event route failed:', err instanceof Error ? err.message : err);
-      res.status(502).json({ error: 'could not send the event' });
-    }
-  });
+      try {
+        // publishEvent is typed to built-in catalog types; declared types are runtime strings, so we
+        // publish the caller's type through a string-accepting view of the same method.
+        const publish = synapse.publishEvent as (
+          t: string,
+          p: Record<string, unknown>,
+        ) => Promise<PublishEventResult>;
+        res.json(await publish(type, payload));
+      } catch (err) {
+        console.error('[synapse] event route failed:', err instanceof Error ? err.message : err);
+        res.status(502).json({ error: 'could not send the event' });
+      }
+    }),
+  );
 
+  app.use(handleRequestError);
   return app;
 }
 
@@ -379,6 +413,7 @@ async function createServerInstance(): Promise<Server> {
     });
   }
 
+  app.use(handleRequestError);
   return httpServer;
 }
 

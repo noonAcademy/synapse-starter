@@ -12,8 +12,8 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 2. **Versions are `YYYY.MM.DD`**, with a `.N` suffix when one day ships twice
    (`2026.07.16`, then `2026.07.16.2`). Compare versions **numerically, part by part** —
    never as strings (`.10` sorts after `.2`).
-3. **Single hop.** Recipe file copies come from the **same verified release commit**. Older entries
-   that name the template branch use the verified commit instead. When several entries are pending, their copy steps naturally
+3. **Single hop.** Recipe file copies come from the template's **current `main`** — there are
+   no per-version snapshots. When several entries are pending, their copy steps naturally
    converge on the same files; run every entry's *commands and guided edits* in order
    (oldest pending → newest), and let the copies land wherever they land.
 4. **Every step is an "ensure", not a "do".** Recipes are idempotent: each step states its
@@ -37,11 +37,12 @@ historical entry: under the single-hop law, a copy in an old recipe lands today'
 can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group changes
 checkpointing. Entries outside a declared group keep their own verification and commit.
 
-### Proven Routes integrated rollout — `2026.07.16` through `2026.12.16`
+### Proven Routes integrated rollout — `2026.07.16` through `2026.12.17`
 
-Activate this group when `2026.12.09.4` is pending and at least one earlier version in this range is
-also pending. Treat every pending entry from the clone's first pending version in this range through
-`2026.12.16` as one atomic group. This includes the documented pre-versioning catch-up path.
+Activate this group when `2026.12.17` is pending and a version from `2026.07.16` through
+`2026.12.09.3` is also pending. Apply every pending entry from the clone's first pending version in
+this range through `2026.12.17` as one atomic group. This includes the documented pre-versioning
+catch-up path. Clones with only versions newer than `2026.12.09.3` pending use ordinary checkpoints.
 
 Why: the `2026.07.16` catch-up copies current `client/console`, UI and request helpers;
 `2026.08.02.5` copies current `ChartBlock`; `2026.11.17`–`.24.2` copy current console screens; and
@@ -52,7 +53,8 @@ also intentionally replaced by the later Proven Routes choice and asset retireme
 the group because the current `ChartBlock.tsx` (copied by `2026.08.02.5` and `2026.12.09.3`) imports
 the `VerifiedColumn` type from `client/useView.ts`, and the current `server/reads.ts` (copied by
 `2026.07.23`, `2026.08.02.3` and `2026.08.02.5`) imports `server/metricsHub.ts`; only `2026.12.16`
-brings those files, so a group that stopped at `2026.12.09.4` could not typecheck.
+brings those files, so a group that stopped at `2026.12.09.4` could not typecheck. Earlier recipes
+also copy the current auth routes, whose request helper is installed by `2026.12.17`.
 
 Before the first grouped recipe, ask once whether the builder wants to adopt Proven Routes or keep
 the shipped app's **branch-point effective theme**, and record the answer. If preserving, save the
@@ -78,8 +80,10 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 4. For `2026.11.24.6`, do not ask a second Ink & Light question and do not perform its shared
    `theme.css` migration. Its Synapse-owned copy remains an idempotent current-main copy. The final
    choice and saved branch-point files are handled by `2026.12.09`.
-5. Do not verify, change `TEMPLATE_VERSION`, or commit between grouped recipes. After
-   `2026.12.16` is applied, run the pending entries' non-version Verify checks oldest → newest.
+5. Apply the Metrics Hub recipe in order and continue through the session recipe. This replaces
+   the Metrics Hub entry's instruction to finish the group there. Defer verification, version changes
+   and the commit until `2026.12.17` is applied. Then run the grouped non-version Verify checks
+   oldest → newest.
    The only superseded artifact assertions are:
    - Defer every intermediate exact `TEMPLATE_VERSION` value (`2026.07.16`, `2026.11.17`,
      `2026.11.23`, `2026.11.24`, or any grouped entry); none is checked or replaced while the
@@ -102,8 +106,8 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 6. Every other functional, security, data, install, boot and ownership check remains required after
    the group is assembled. Repeated identical current commands such as `npm run verify` may run once
    and be cited for each entry. When those checks are green, set `TEMPLATE_VERSION` to
-   `2026.12.16`, verify that exact value, and run `npm run check:release`. Only then make one
-   `kit upgrade: 2026.12.16` commit whose report lists every grouped entry. (The `2026.12.09.4`
+   `2026.12.17`, verify that exact value, and run `npm run check:release`. Only then make one
+   `kit upgrade: 2026.12.17` commit whose report lists every grouped entry. (The `2026.12.09.4`
    exact-value check is deferred like the other intermediate values in step 5.)
 
 ---
@@ -129,6 +133,49 @@ from published immutable release metadata.
    `.github/CODEOWNERS` into a clone.
 4. Run `npm run verify` and make sure the local rulebook and skill links work.
    Verify that the console only offers updates published as immutable releases.
+
+---
+
+## 2026.12.17.2 — give each browser its own sign-in quota
+
+After the first sign-in issues a signed browser ID, returning browsers have independent initiation and callback quotas.
+An already-started callback can still use its verified state when the browser ID is
+absent. Logout has no sign-in quota. The limiter tracks each browser in the running
+process and does not depend on forwarded client addresses. A refillable app budget caps how
+fast token exchanges start and how many are in progress.
+
+### Recipe
+
+1. Ensure `INTEGRATE.md`, `server/auth-routes.ts` and `server/auth-routes.test.ts` match the release.
+2. Run `npm run verify` and confirm normal sign-in and logout. Confirm a temporarily busy
+   exchange returns a short retry interval and can resume with its existing flow state.
+   Ingress protection is an optional additional control where the platform supports it.
+
+---
+
+## 2026.12.17 — keep session and request failures local
+
+Protected deployment requests now require a current Citadel access token. The session
+can refresh in place; a refused grant requires sign-in again and a temporary refresh
+failure cannot extend an expired access token. Invalid cookie encodings are ignored,
+and request errors return a fixed response.
+
+### Recipe
+
+1. Ensure `INTEGRATE.md`, `server/auth-routes.ts`, `server/auth-routes.test.ts`, `server/endUserSession.ts`,
+   `server/endUserSession.test.ts`, `server/oauth.ts`, `server/oauth.test.ts`,
+   `server/request-errors.ts` and `server/tokenStore.ts` match the release.
+2. In shared `server/index.ts`, ensure the access gate remains first. Add the
+   `asyncRoute` and `handleRequestError` imports from `./request-errors.js`.
+   Wrap asynchronous routes and non-error middleware with `asyncRoute(...)` only
+   where there is no existing `asyncRoute` wrapper. Keep four-argument error handlers
+   unwrapped. Mount `handleRequestError` after routes in `buildApp` and after client
+   middleware in the server startup path, keeping existing error handlers ahead of the
+   fallback. Preserve all builder-owned routes and behavior.
+3. Run `npm run verify` and `npm run build`. Confirm the deployment still
+   denies anonymous data requests, that OAuth sign-in and logout work, and that
+   an expired or unavailable session never reaches private data handlers. If the
+   clone already has an error handler, confirm it still returns its intended response.
 
 ---
 

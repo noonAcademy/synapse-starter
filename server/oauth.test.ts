@@ -123,4 +123,11 @@ describe('oauth client', () => {
       oauthRefresh({ ...baseConfig, fetchImpl }, { refreshToken: 'stale' }),
     ).rejects.toBeInstanceOf(OAuthError);
   });
+
+  it('keeps the OAuth code distinct from the HTTP status', async () => {
+    const { fetchImpl } = stubFetch({ status: 400, body: { error: 'invalid_grant' } });
+    await expect(
+      oauthRefresh({ ...baseConfig, fetchImpl }, { refreshToken: 'stale' }),
+    ).rejects.toMatchObject({ code: 'invalid_grant', status: 400 });
+  });
 });
