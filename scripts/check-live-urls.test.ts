@@ -51,11 +51,16 @@ describe('installed kit instructions', () => {
   it.each([
     'git fetch --depth=1 template main',
     'git fetch --no-tags --depth 1 template refs/heads/main',
+    'git fetch --jobs 4 template main',
+    'git fetch -j 4 template main',
     'git -C "kit checkout" fetch template --depth=1 main',
     'git pull --ff-only template main',
     'git checkout --force template/main -- UPGRADE.md',
     'git checkout -b upgrade-draft template/main',
+    'git checkout -B upgrade-draft template/main',
     'git show --no-color template/main:UPGRADE.md',
+    'git -c color.ui=never show -c template/main:UPGRADE.md',
+    'git show -c template/main:UPGRADE.md',
     'git show template/main:UPGRADE.md',
   ])('rejects a template main ref in %s', (command) => {
     expect(checkLocal(new Map([['UPGRADE.md', `Use \`${command}\`.`]]))).toEqual(['UPGRADE.md:1']);
@@ -63,13 +68,39 @@ describe('installed kit instructions', () => {
 
   it.each([
     'git fetch --depth 1 builder main',
+    'git fetch --jobs 4 builder main',
     'git fetch --no-tags template refs/tags/kit-2026.12.16.5',
     'git show --no-color template/main-notes',
     'git show --no-color template/main.notes',
     'git show --no-color "$KIT_COMMIT:UPGRADE.md"',
+    'git -c color.ui=never show -c HEAD:UPGRADE.md',
     'git checkout -- template/main',
   ])('accepts a non-template-main operand in %s', (command) => {
     expect(checkLocal(new Map([['UPGRADE.md', `Use \`${command}\`.`]]))).toEqual([]);
+  });
+
+  it('reports the start of each continued command and the physical line of a file URL', () => {
+    const guide = [
+      'Guide',
+      '```sh',
+      'git fetch \\',
+      '  --jobs 4 \\',
+      '  template main && \\',
+      '  git sh\\',
+      'ow -c template/main:UPGRADE.md',
+      '```',
+      'Read https://github.com/noonAcademy/synapse-starter/blob/main/UPGRADE.md',
+    ].join('\r\n');
+    expect(checkLocal(new Map([['UPGRADE.md', guide]]))).toEqual([
+      'UPGRADE.md:3',
+      'UPGRADE.md:6',
+      'UPGRADE.md:9',
+    ]);
+  });
+
+  it('treats a literal trailing backslash and ordinary line breaks as separate lines', () => {
+    const guide = ['git fetch \\\\', '  template main', 'git fetch', '  template main'].join('\n');
+    expect(checkLocal(new Map([['UPGRADE.md', guide]]))).toEqual([]);
   });
 
   it('covers the bootstrap, active upgrade and integration guides, and every skill', () => {

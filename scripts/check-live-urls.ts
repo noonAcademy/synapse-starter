@@ -26,25 +26,53 @@ const TEMPLATE_FILE_URL =
   /https:\/\/(?:raw\.githubusercontent\.com\/noonAcademy\/synapse-starter\/|(?:api\.)?github\.com\/(?:repos\/)?noonAcademy\/synapse-starter\/(?:blob|raw|tree|contents)\/)/i;
 
 const GIT_ARGUMENT = /(?:"[^"]*"|'[^']*'|[^\s"'`;&|()<>]+)/.source;
-// Only value-taking options can consume the following argument. Other flags leave the ref in place.
-const GIT_VALUE_OPTION =
-  /(?:-[BbCco]|--(?:git-dir|work-tree|depth|deepen|shallow-since|shallow-exclude|filter|server-option|upload-pack|orphan))/
-    .source;
-const GIT_OPTIONS = String.raw`(?:(?:${GIT_VALUE_OPTION}\s+${GIT_ARGUMENT}|(?!${GIT_VALUE_OPTION}\s)--?[a-z][\w-]*(?:=${GIT_ARGUMENT})?)\s+)*`;
-const TEMPLATE_BRANCH_COMMAND = new RegExp(
-  String.raw`\bgit\s+${GIT_OPTIONS}(?:(?:fetch|pull)\s+${GIT_OPTIONS}template\s+${GIT_OPTIONS}(?:refs/heads/)?main|(?:checkout|show)\s+${GIT_OPTIONS}template/main)(?![\w/-]|\.[\w./-])`,
-  'i',
+function gitOptions(valueOption: RegExp): string {
+  const option = valueOption.source;
+  return String.raw`(?:(?:${option}\s+${GIT_ARGUMENT}|(?!${option}\s)--?[a-z][\w-]*(?:=${GIT_ARGUMENT})?)\s+)*`;
+}
+
+const GLOBAL_OPTIONS = gitOptions(/(?:-[Cc]|--(?:git-dir|work-tree))/);
+const FETCH_OPTIONS = gitOptions(
+  /(?:-[jo]|--(?:jobs|depth|deepen|shallow-since|shallow-exclude|filter|server-option|upload-pack))/,
 );
+const CHECKOUT_OPTIONS = gitOptions(/(?:-[Bb]|--orphan)/);
+const SHOW_OPTIONS = gitOptions(/(?:-n|--max-count)/);
+const TEMPLATE_BRANCH_COMMAND = new RegExp(
+  String.raw`\bgit\s+${GLOBAL_OPTIONS}(?:(?:fetch|pull)\s+${FETCH_OPTIONS}template\s+${FETCH_OPTIONS}(?:refs/heads/)?main|(?:checkout\s+${CHECKOUT_OPTIONS}|show\s+${SHOW_OPTIONS})template/main)(?![\w/-]|\.[\w./-])`,
+  'gi',
+);
+const CONTINUATION = /(?<!\\)(?:\\\\)*\\$/;
+
+function problemLines(contents: string): number[] {
+  const problems = new Set<number>();
+  const lines = contents.split(/\r?\n/);
+  const starts: { offset: number; line: number }[] = [];
+  let command = '';
+
+  for (const [index, line] of lines.entries()) {
+    if (TEMPLATE_FILE_URL.test(line)) problems.add(index + 1);
+    starts.push({ offset: command.length, line: index + 1 });
+    if (index + 1 < lines.length && CONTINUATION.test(line)) {
+      command += line.slice(0, -1);
+      continue;
+    }
+
+    command += line;
+    for (const match of command.matchAll(TEMPLATE_BRANCH_COMMAND)) {
+      const nextStart = starts.findIndex(({ offset }) => offset > match.index);
+      const start = starts.at(nextStart === -1 ? -1 : nextStart - 1);
+      if (start) problems.add(start.line);
+    }
+    command = '';
+    starts.length = 0;
+  }
+
+  return [...problems].sort((left, right) => left - right);
+}
 
 export function checkLocal(files: ReadonlyMap<string, string>): string[] {
   return Array.from(files).flatMap(([file, contents]) =>
-    contents
-      .split('\n')
-      .flatMap((line, index) =>
-        TEMPLATE_FILE_URL.test(line) || TEMPLATE_BRANCH_COMMAND.test(line)
-          ? [`${file}:${index + 1}`]
-          : [],
-      ),
+    problemLines(contents).map((line) => `${file}:${line}`),
   );
 }
 
