@@ -522,6 +522,7 @@ describe('deployed session authorization', () => {
 
   it.each([
     [401, undefined],
+    [400, undefined],
     [400, 'invalid_grant'],
     [403, 'access_denied'],
   ])('ends an expired session on a definitive OAuth %i response', async (status, code) => {

@@ -153,7 +153,10 @@ async function doAttemptRefresh(
     if (deps.tokenStore.get(sessionId) !== stored) return 'expired';
     if (
       err instanceof OAuthError &&
-      (err.status === 401 || err.code === 'invalid_grant' || err.code === 'access_denied')
+      (err.status === 400 ||
+        err.status === 401 ||
+        err.code === 'invalid_grant' ||
+        err.code === 'access_denied')
     ) {
       deps.tokenStore.delete(sessionId);
       return 'expired';

@@ -330,7 +330,7 @@ Login is **rejected** until the app's deployed callback URL is whitelisted. A hu
    body: { "refreshToken": "<stored refresh token>" }     ← camelCase
    ```
 
-   Response is **flat**: `{ "accessToken": "...", "refreshToken": "..." }`. Refresh tokens are single-use — the old one is consumed and a new one returned; always overwrite both. `401` means the session is dead: send the user through login again.
+   Response is **flat**: `{ "accessToken": "...", "refreshToken": "..." }`. Refresh tokens are single-use, so always overwrite both. Citadel refresh responses `400` and `401` end the stored session and require sign-in again. Temporary provider failures can be retried.
 
 4. **GraphQL calls on behalf of the user** — dual headers, both required:
 

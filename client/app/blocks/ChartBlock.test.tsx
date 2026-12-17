@@ -135,4 +135,100 @@ describe('<ChartBlock />', () => {
     expect(await screen.findByText('Active courses by type')).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(2);
   });
+
+  describe('Metrics Hub mark', () => {
+    const CARD = 'https://citadel.test/dashboard/athena?tab=metrics-hub&card=12';
+
+    it('links a chart whose y column is verified to its Metrics Hub card', async () => {
+      stubFetch(
+        viewPayload({
+          verified: [{ column: 'course_count', metric: 'Active courses', url: CARD }],
+        }),
+      );
+      render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
+      const mark = await screen.findByRole('link', { name: /Verified in the Metrics Hub/ });
+      expect(mark.textContent).toBe('Verified');
+      expect(mark.getAttribute('href')).toBe(CARD);
+      expect(mark.getAttribute('target')).toBe('_blank');
+      expect(mark.getAttribute('rel')).toContain('noopener');
+      expect(mark.getAttribute('title')).toContain('Active courses');
+      // The heading itself is unchanged.
+      expect(screen.getByRole('heading', { name: 'Active courses by type' })).toBeTruthy();
+    });
+
+    it('matches y case-insensitively and shows one mark listing every verified metric', async () => {
+      stubFetch(
+        viewPayload({
+          columns: ['course_type', 'course_count', 'teacher_count'],
+          rows: [{ course_type: 'O2O', course_count: 610, teacher_count: 20 }],
+          verified: [
+            { column: 'Course_Count', metric: 'Active courses', url: CARD },
+            { column: 'teacher_count', metric: 'Active teachers', url: `${CARD}3` },
+          ],
+        }),
+      );
+      render(
+        <ChartBlock
+          name="courses-by-type"
+          type="bar"
+          x="course_type"
+          y={['course_count', 'teacher_count']}
+        />,
+      );
+      await screen.findByText('Active courses by type');
+      const marks = screen.getAllByRole('link', { name: /Verified in the Metrics Hub/ });
+      expect(marks).toHaveLength(1);
+      expect(marks[0]?.getAttribute('title')).toMatch(/Active courses.*Active teachers/);
+    });
+
+    it('does not mark a donut for a y column it does not draw', async () => {
+      stubFetch(
+        viewPayload({
+          columns: ['course_type', 'course_count', 'teacher_count'],
+          rows: [{ course_type: 'O2O', course_count: 610, teacher_count: 20 }],
+          verified: [{ column: 'teacher_count', metric: 'Active teachers', url: CARD }],
+        }),
+      );
+      render(
+        <ChartBlock
+          name="courses-by-type"
+          type="donut"
+          x="course_type"
+          y={['course_count', 'teacher_count']}
+        />,
+      );
+      await screen.findByText('Active courses by type');
+      expect(screen.queryByText('Verified')).toBeNull();
+    });
+
+    it('shows nothing when no plotted column is verified', async () => {
+      stubFetch(
+        viewPayload({
+          verified: [{ column: 'course_type', metric: 'Course types', url: CARD }],
+        }),
+      );
+      render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
+      await screen.findByText('Active courses by type');
+      expect(screen.queryByRole('link')).toBeNull();
+      expect(screen.queryByText('Verified')).toBeNull();
+    });
+
+    it('shows nothing against an older server that sends no verified field', async () => {
+      render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
+      await screen.findByText('Active courses by type');
+      expect(screen.queryByText('Verified')).toBeNull();
+    });
+
+    it('only marks a drawn chart, not an empty or failed one', async () => {
+      stubFetch(
+        viewPayload({
+          rows: [],
+          verified: [{ column: 'course_count', metric: 'Active courses', url: CARD }],
+        }),
+      );
+      render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
+      await screen.findByText(/No data for this period yet/);
+      expect(screen.queryByText('Verified')).toBeNull();
+    });
+  });
 });

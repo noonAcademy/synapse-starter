@@ -32,21 +32,24 @@ historical entry: under the single-hop law, a copy in an old recipe lands today'
 can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group changes
 checkpointing. Entries outside a declared group keep their own verification and commit.
 
-### Proven Routes integrated rollout — `2026.07.16` through `2026.12.16`
+### Proven Routes integrated rollout — `2026.07.16` through `2026.12.16.3`
 
-Activate this group when `2026.12.16` is pending and a version from `2026.07.16` through
-`2026.12.09.3` is also pending. Treat every pending entry from the clone's first pending version in
-this range through `2026.12.16` as one atomic group. This includes the documented pre-versioning
-catch-up path. A clone with only `2026.12.09.4` and `2026.12.16` pending follows their ordinary
-checkpoints.
+Activate this group when `2026.12.16.3` is pending and a version from `2026.07.16` through
+`2026.12.09.3` is also pending. Apply every pending entry from the clone's first pending version in
+this range through `2026.12.16.3` as one atomic group. This includes the documented pre-versioning
+catch-up path. Clones with only versions newer than `2026.12.09.3` pending use ordinary checkpoints.
 
 Why: the `2026.07.16` catch-up copies current `client/console`, UI and request helpers;
 `2026.08.02.5` copies current `ChartBlock`; `2026.11.17`–`.24.2` copy current console screens; and
 recipes from `2026.11.24.3` onward recopy app blocks, brand and theme tooling. Those integrated files
 import Lucide, `AsyncState` and UI paths installed by `2026.12.09.3`. They cannot pass an
 intermediate build before that final recipe. The `2026.11.24.6` Ink & Light visual assertions are
-also intentionally replaced by the later Proven Routes choice and asset retirement.
-Earlier recipes also copy the current auth routes, which import a helper installed by `2026.12.16`.
+also intentionally replaced by the later Proven Routes choice and asset retirement. `2026.12.16` joined
+the group because the current `ChartBlock.tsx` (copied by `2026.08.02.5` and `2026.12.09.3`) imports
+the `VerifiedColumn` type from `client/useView.ts`, and the current `server/reads.ts` (copied by
+`2026.07.23`, `2026.08.02.3` and `2026.08.02.5`) imports `server/metricsHub.ts`; only `2026.12.16`
+brings those files, so a group that stopped at `2026.12.09.4` could not typecheck. Earlier recipes
+also copy the current auth routes, whose request helper is installed by `2026.12.16.3`.
 
 Before the first grouped recipe, ask once whether the builder wants to adopt Proven Routes or keep
 the shipped app's **branch-point effective theme**, and record the answer. If preserving, save the
@@ -72,8 +75,10 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 4. For `2026.11.24.6`, do not ask a second Ink & Light question and do not perform its shared
    `theme.css` migration. Its Synapse-owned copy remains an idempotent current-main copy. The final
    choice and saved branch-point files are handled by `2026.12.09`.
-5. Do not verify, change `TEMPLATE_VERSION`, or commit between grouped recipes. After
-   `2026.12.16` is applied, run the pending entries' non-version Verify checks oldest → newest.
+5. Apply the Metrics Hub recipe in order and continue through the session recipe. This replaces
+   the Metrics Hub entry's instruction to finish the group there. Defer verification, version changes
+   and the commit until `2026.12.16.3` is applied. Then run the grouped non-version Verify checks
+   oldest → newest.
    The only superseded artifact assertions are:
    - Defer every intermediate exact `TEMPLATE_VERSION` value (`2026.07.16`, `2026.11.17`,
      `2026.11.23`, `2026.11.24`, or any grouped entry); none is checked or replaced while the
@@ -96,12 +101,13 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 6. Every other functional, security, data, install, boot and ownership check remains required after
    the group is assembled. Repeated identical current commands such as `npm run verify` may run once
    and be cited for each entry. When those checks are green, set `TEMPLATE_VERSION` to
-   `2026.12.16`, verify that exact value, and run `npm run check:release`. Only then make one
-   `kit upgrade: 2026.12.16` commit whose report lists every grouped entry.
+   `2026.12.16.3`, verify that exact value, and run `npm run check:release`. Only then make one
+   `kit upgrade: 2026.12.16.3` commit whose report lists every grouped entry. (The `2026.12.09.4`
+   exact-value check is deferred like the other intermediate values in step 5.)
 
 ---
 
-## 2026.12.16 — keep session and request failures local
+## 2026.12.16.3 — keep session and request failures local
 
 Protected deployment requests now require a current Citadel access token. The session
 can refresh in place; a refused grant requires sign-in again and a temporary refresh
@@ -110,7 +116,7 @@ and request errors return a fixed response.
 
 ### Recipe
 
-1. Ensure `server/auth-routes.ts`, `server/auth-routes.test.ts`, `server/endUserSession.ts`,
+1. Ensure `INTEGRATE.md`, `server/auth-routes.ts`, `server/auth-routes.test.ts`, `server/endUserSession.ts`,
    `server/endUserSession.test.ts`, `server/oauth.ts`, `server/oauth.test.ts`,
    `server/request-errors.ts` and `server/tokenStore.ts` match the release.
 2. In shared `server/index.ts`, ensure the access gate remains first. Add the
@@ -124,6 +130,73 @@ and request errors return a fixed response.
    an expired or unavailable session never reaches private data handlers.
 
 ---
+
+## 2026.12.16 — charts show a "Verified" mark for metrics verified in the Metrics Hub
+
+### What changed
+
+`<ChartBlock>` now shows a small "Verified" mark (Arabic: "موثّق") next to a chart's title when a
+column it plots is verified in Citadel's Metrics Hub and the read's query matches the verified
+definition. The mark links to the metric's card and its tooltip names the metric. Charts that are
+not verified show nothing extra. `<ViewBlock>` is unchanged, because a table has no plotted column.
+
+- New `server/metricsHub.ts` fetches `GET /api/metrics-hub/verified` from Citadel. It signs the call
+  with the app credentials like `/api/registry`, keeps the list in memory for 10 minutes and keeps
+  the last good list for up to an hour when a fetch fails, then shows no marks. Any non-200,
+  timeout, network error or malformed body counts as nothing new verified. Citadel deploys without
+  the endpoint answer 404, which clears the list and logs at most one info line per 10 minutes.
+- `server/reads.ts`: every read result has a new `verified` array of `{ column, metric, url }`. It
+  is fetched alongside the rows and never fails or holds up a read; it is empty when Citadel is not
+  configured or the read failed. `server/registry.ts` now exports `signedGet` so both callers sign
+  the same way.
+- `client/useView.ts`: `ViewData` gains the optional `verified` field and the `VerifiedColumn` type.
+- `client/brand/strings.ts`: `verified` and `verifiedTitle` in English and Arabic.
+- The **synapse-chart** skill says the mark is driven by Citadel and must not be removed or faked.
+
+### Why a clone should care
+
+People reading a dashboard can see which charts show a metric the data team has verified, and can
+open its definition in one click. It needs no new secret, route, dependency or page change: an
+existing `<ChartBlock>` gets the mark when Citadel lists its column. Until this app's Citadel serves
+the endpoint, nothing changes on screen.
+
+### Recipe
+
+1. If the compatibility group above is active, apply this recipe as its last grouped recipe and
+   use the group's verification and commit rules instead of verifying and committing this entry
+   on its own.
+2. If `server/metricsHub.ts` already exists and does not contain `METRICS_HUB_VERIFIED_PATH`, it is
+   the builder's own file: do not overwrite it. Stop this entry and report the clash.
+3. Copy these Synapse-owned paths from current template `main` when they differ:
+
+   ```text
+   UPGRADES.md
+   server/metricsHub.ts
+   server/metricsHub.test.ts
+   server/registry.ts
+   server/reads.ts
+   server/reads.test.ts
+   client/useView.ts
+   client/brand/strings.ts
+   client/app/blocks/ChartBlock.tsx
+   client/app/blocks/ChartBlock.test.tsx
+   .agents/skills/synapse-chart/SKILL.md
+   ```
+
+   There is no shared or builder-owned file edit in this entry, and no package change
+   (`lucide-react` comes from `2026.12.09.3`).
+
+### Verify
+
+- `npm run verify` and `npm run build` pass. `TEMPLATE_VERSION` is `2026.12.16` and
+  `npm run check:release` passes.
+- `grep -q "METRICS_HUB_VERIFIED_PATH" server/metricsHub.ts` and
+  `grep -q "verified: VerifiedColumn" server/reads.ts` both succeed.
+- With the app's secrets set, `curl -s -H @.synapse-workspace.headers.local localhost:3000/api/views/<read-name>`
+  returns a `"verified"` array. It is `[]` while Citadel answers 404 or nothing in that read is
+  verified, and the read's rows and timing are the same as before.
+- A `<ChartBlock>` whose `y` column is listed shows "Verified" beside its title, linking to the card
+  in a new tab; every other chart shows no mark.
 
 ## 2026.12.09.4 — make the integrated visual upgrade safe for old clones
 
