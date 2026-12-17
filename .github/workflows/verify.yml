@@ -23,4 +23,5 @@ jobs:
       # Full install (dev deps included — verify needs tsc, biome, vitest). The vendored
       # @noonacademy tarballs are file: deps, so this needs no registry token.
       - run: npm install
+      - run: npm run check:urls -- --check-template-inventory
       - run: npm run verify

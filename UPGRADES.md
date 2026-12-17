@@ -26,10 +26,23 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 
 ## Pending-entry compatibility groups
 
-With a release that uses local guidance, update the guide files and their URL check together
-before applying older recipes. Use the guide copy step in `2026.12.17.3` and keep the clone’s
-installed version until its runtime upgrade completes. Use the current `npm run check:urls`
-for historical live-header and branch-URL assertions. The other entry checks still apply.
+When `2026.12.17.3` is pending, copy the local guides from its step 2 and the three checker files
+from its step 3 (`scripts/check-live-urls.ts`, `scripts/check-live-urls.test.ts`, and
+`scripts/check-template-version.ts`) together before applying older recipes. Keep the clone's
+installed version and preserve builder ownership exceptions when any older step copies the
+ownership map. The normal version checkpoints still apply.
+
+Use these verification replacements for the selected local-guidance release, inside or outside
+a compatibility group. Keep the other checks in each entry.
+
+- **`2026.08.02.4`** — Require `npm run verify` and `npm run check:urls` to pass. Confirm the
+  bootstrap routes to the installed rulebook with
+  `grep -Fq 'Read the local [AGENTS.md](AGENTS.md)' replit.md`. Keep the `AGENTS.md` kit
+  compatibility header check.
+- **`2026.08.02.4`–`.6`** — Use `npm run check:urls` for the shipped local guides in place of
+  the old fetch-live skill headers and their exact counts. Keep the visual checks in `.5` and `.6`.
+- **`2026.12.09.4`** — Verify the released design skill's local `SKILL.md` links to its installed
+  `brand.md`. Keep the hint and decorative typography checks and the remaining visual checks.
 
 Read this section before starting the oldest pending recipe. It is current upgrade metadata.
 Under the single-hop law, a copy in an old recipe uses the file from the selected release, and that
@@ -62,7 +75,7 @@ path exists. Use `git cat-file -e <branch-point>:<path>` as the guard before `gi
 clone without `noon.css` is valid. Keep an existing `.synapse-theme-old.css.local` or
 `.synapse-noon-old.css.local` from a retry instead of replacing it. These saves protect the
 builder's face colour, custom tokens, `@font-face` declarations and effective palette before any
-current-main copy lands.
+copy from the verified release lands.
 
 Apply the grouped recipes oldest → newest, with only these replacements:
 
@@ -77,7 +90,7 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    builder's approval, while preserving restores the branch-point effective theme beneath the new
    import. All Synapse-owned copies and every other guided edit still run in their original order.
 4. For `2026.11.24.6`, do not ask a second Ink & Light question and do not perform its shared
-   `theme.css` migration. Its Synapse-owned copy remains an idempotent current-main copy. The final
+   `theme.css` migration. Its Synapse-owned copy still comes from the verified release. The final
    choice and saved branch-point files are handled by `2026.12.09`.
 5. Apply the Metrics Hub recipe in order and continue through the session recipe. This replaces
    the Metrics Hub entry's instruction to finish the group there. Defer verification, version changes
@@ -87,10 +100,8 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    - Defer every intermediate exact `TEMPLATE_VERSION` value (`2026.07.16`, `2026.11.17`,
      `2026.11.23`, `2026.11.24`, or any grouped entry); none is checked or replaced while the
      branch-point value is intentionally still present.
-   - `2026.08.02.4`–`.6`: replace exact counts based on the former
-     `"A newer version of this skill may exist"` header with current `npm run check:urls` plus the
-     live-header checks in `2026.12.09.4`. The visual-check removal and `npm run visual` behavior
-     remain required.
+   - Apply the local-guide verification replacements above for `2026.08.02.4`–`.6` and
+     `2026.12.09.4`. The visual-check removal and `npm run visual` behavior remain required.
    - Defer every grouped `npm run check:release` until the final version is set in step 6.
    - `2026.11.24.3`: replace "theme.css sets only `--app-face`", the `--color-primary: #ff0000`
      rejection test, and the unconditional Noon-colours/IBM-font browser assertion with the current
@@ -123,15 +134,16 @@ from published immutable release metadata.
    Keep that same commit for all remaining steps.
 2. Ensure `AGENTS.md`, `replit.md`, `UPGRADE.md`, `UPGRADES.md`, `RELEASING.md`,
    `README.md`, `INTEGRATE.md`, `MIGRATE-SYNC.md`, `skill/SKILL.md`, and each local skill guide shipped by the
-   release match it. Keep any builder-authored guides and ownership exceptions. In the
-   installed ownership map, add the exact `.github/CODEOWNERS` builder-owned exception
-   if absent and keep the rest of the clone's ownership entries.
+   release match it. Keep any builder-authored guides. Install the release's ownership map
+   if the clone has none. In an existing map, add the exact `.github/CODEOWNERS` builder-owned
+   exception if absent and keep the rest of the clone's ownership entries.
 3. Ensure `scripts/check-live-urls.ts`, `scripts/check-live-urls.test.ts`,
-   `scripts/verify-kit-release.ts`, `scripts/verify-kit-release.test.ts`, `server/kit.ts`,
-   and `server/kit.test.ts` match the pinned release. Do not copy the template's
-   `.github/CODEOWNERS` into a clone.
-4. Run `npm run verify` and make sure the local rulebook and skill links work.
-   Verify that the console only offers updates published as immutable releases.
+   `scripts/check-template-version.ts`, `scripts/verify-kit-release.ts`,
+   `scripts/verify-kit-release.test.ts`, `server/kit.ts`, and `server/kit.test.ts` match the
+   pinned release. The URL check covers the released guides and respects builder-owned skill
+   paths. Do not copy the template's `.github/CODEOWNERS` into a clone.
+4. Run `npm run verify` and confirm `replit.md` links to the installed `AGENTS.md` and its local
+   skill links work. Verify that the console only offers updates published as immutable releases.
 
 ---
 

@@ -8,6 +8,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 export type OwnerClass = 'synapse-owned' | 'shared' | 'builder-owned';
 
@@ -28,9 +29,13 @@ function matchLength(pattern: string, path: string): number | null {
 }
 
 // Most-specific-wins across all three classes: the pattern with the longest literal prefix
-// decides the owner. No match at all = builder-owned (the map's default).
-export function classify(path: string, map: OwnershipMap): OwnerClass {
-  let owner: OwnerClass = 'builder-owned';
+// decides the owner. Unmatched paths use the caller's default.
+export function classify(
+  path: string,
+  map: OwnershipMap,
+  defaultOwner: OwnerClass = 'builder-owned',
+): OwnerClass {
+  let owner = defaultOwner;
   let best = -1;
   const classes: Array<[OwnerClass, string[]]> = [
     ['synapse-owned', map.synapseOwned],
@@ -95,7 +100,6 @@ function main(): void {
   process.exitCode = 1;
 }
 
-// Same import guard as server/index.ts: tests import the pure functions without running git.
-if (!process.env.VITEST) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   main();
 }

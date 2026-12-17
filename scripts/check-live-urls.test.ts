@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkLocal, knowledgeFiles } from './check-live-urls.js';
 
+const ownership = { synapseOwned: ['.agents/skills/**', 'skill/**'], shared: [], builderOwned: [] };
+
 describe('installed kit instructions', () => {
   it('accepts local guides and a link to the release catalog', () => {
     expect(
@@ -13,10 +15,10 @@ describe('installed kit instructions', () => {
     ).toEqual([]);
   });
 
-  it('allows a builder skill to reference a different repository', () => {
+  it('allows a released skill to reference a different repository', () => {
     const files = new Map([
       [
-        '.agents/skills/app-style/SKILL.md',
+        '.agents/skills/synapse-design-system/brand.md',
         'See https://raw.githubusercontent.com/example/team-guide/main/style.md and https://raw.githubusercontent.com/noonAcademy/synapse-starter-examples/main/README.md',
       ],
     ]);
@@ -123,7 +125,7 @@ describe('installed kit instructions', () => {
   });
 
   it('covers the bootstrap, active upgrade and integration guides, and every skill', () => {
-    const files = knowledgeFiles();
+    const files = knowledgeFiles(ownership);
     expect(files).toContain('replit.md');
     expect(files).toContain('AGENTS.md');
     expect(files).toContain('UPGRADE.md');
@@ -133,5 +135,26 @@ describe('installed kit instructions', () => {
     expect(
       files.filter((file) => file.startsWith('.agents/skills/')).length,
     ).toBeGreaterThanOrEqual(11);
+  });
+
+  it('selects only released skill guides and preserves more specific builder exceptions', () => {
+    const checkedGuide = '.agents/skills/synapse-design-system/SKILL.md';
+    const builderOverride = '.agents/skills/synapse-design-system/brand.md';
+    const adjacentBuilderGuide = '.agents/skills/synapse-design-system/team-notes.md';
+    const separateBuilderSkill = '.agents/skills/app-style/SKILL.md';
+    const files = new Map(
+      [checkedGuide, builderOverride, adjacentBuilderGuide, separateBuilderSkill].map((file) => [
+        file,
+        'Read https://github.com/noonAcademy/synapse-starter/blob/main/AGENTS.md',
+      ]),
+    );
+    const released = knowledgeFiles({ ...ownership, builderOwned: [builderOverride] });
+    const selected = new Map(Array.from(files).filter(([file]) => released.includes(file)));
+    expect(checkLocal(selected)).toEqual([`${checkedGuide}:1`]);
+    expect(knowledgeFiles(ownership)).toContain(builderOverride);
+    expect(knowledgeFiles({ ...ownership, synapseOwned: [] })).toContain(checkedGuide);
+    expect(
+      knowledgeFiles({ ...ownership, synapseOwned: [], builderOwned: ['.agents/skills/**'] }),
+    ).not.toContain(checkedGuide);
   });
 });

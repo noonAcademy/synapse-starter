@@ -1,25 +1,48 @@
 // Agent instructions come from the installed kit. Keep live branch fetch instructions out
 // of the active rulebook, bootstrap, skills, and upgrade/integration guides.
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { classify, type OwnershipMap } from './check-template-version.js';
 
-export function knowledgeFiles(): string[] {
-  const skills = readdirSync('.agents/skills', { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((entry) => {
-      const directory = `.agents/skills/${entry.name}`;
-      return readdirSync(directory)
-        .filter((file) => file.endsWith('.md'))
-        .map((file) => `${directory}/${file}`);
-    });
-  return [
-    'replit.md',
-    'AGENTS.md',
-    'skill/SKILL.md',
-    'UPGRADE.md',
-    'INTEGRATE.md',
-    'MIGRATE-SYNC.md',
-    ...skills,
-  ];
+const ACTIVE_GUIDES = ['replit.md', 'AGENTS.md', 'UPGRADE.md', 'INTEGRATE.md', 'MIGRATE-SYNC.md'];
+const RELEASED_SKILL_GUIDES = [
+  '.agents/skills/synapse-access-control/SKILL.md',
+  '.agents/skills/synapse-add-page/SKILL.md',
+  '.agents/skills/synapse-arabic-rtl/SKILL.md',
+  '.agents/skills/synapse-chart/SKILL.md',
+  '.agents/skills/synapse-design-system/SKILL.md',
+  '.agents/skills/synapse-design-system/brand.md',
+  '.agents/skills/synapse-error-report/SKILL.md',
+  '.agents/skills/synapse-event-design/SKILL.md',
+  '.agents/skills/synapse-plan-first/SKILL.md',
+  '.agents/skills/synapse-scheduled-job/SKILL.md',
+  '.agents/skills/synapse-upgrade/SKILL.md',
+  '.agents/skills/synapse-verify-numbers/SKILL.md',
+  '.agents/skills/synapse-workflow/SKILL.md',
+  'skill/SKILL.md',
+];
+
+export function knowledgeFiles(ownership: OwnershipMap): string[] {
+  const skills = RELEASED_SKILL_GUIDES.filter(
+    (file) => classify(file, ownership, 'synapse-owned') !== 'builder-owned',
+  );
+  return [...ACTIVE_GUIDES, ...skills];
+}
+
+function templateKnowledgeFiles(): string[] {
+  const trackedSkills = execFileSync('git', ['ls-files', '-z', '--', '.agents/skills', 'skill'], {
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .filter((file) => file.endsWith('.md'));
+  const unlisted = trackedSkills.filter((file) => !RELEASED_SKILL_GUIDES.includes(file));
+  const absent = RELEASED_SKILL_GUIDES.filter((file) => !trackedSkills.includes(file));
+  if (unlisted.length || absent.length) {
+    throw new Error(
+      `Update the released skill inventory for ${[...unlisted, ...absent].join(', ')}`,
+    );
+  }
+  return [...ACTIVE_GUIDES, ...RELEASED_SKILL_GUIDES];
 }
 
 const TEMPLATE_FILE_URL =
@@ -95,7 +118,9 @@ export function checkLocal(files: ReadonlyMap<string, string>): string[] {
 }
 
 if (!process.env.VITEST) {
-  const files = knowledgeFiles();
+  const files = process.argv.includes('--check-template-inventory')
+    ? templateKnowledgeFiles()
+    : knowledgeFiles(JSON.parse(readFileSync('.synapse/ownership.json', 'utf8')) as OwnershipMap);
   const problems = checkLocal(new Map(files.map((file) => [file, readFileSync(file, 'utf8')])));
   for (const problem of problems) {
     console.error(`[check-live-urls] ${problem} draws instructions from a remote file or branch`);
