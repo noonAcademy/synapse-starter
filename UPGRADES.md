@@ -32,11 +32,11 @@ historical entry: under the single-hop law, a copy in an old recipe lands today'
 can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group changes
 checkpointing. Entries outside a declared group keep their own verification and commit.
 
-### Proven Routes integrated rollout — `2026.07.16` through `2026.12.16.3`
+### Proven Routes integrated rollout — `2026.07.16` through `2026.12.17`
 
-Activate this group when `2026.12.16.3` is pending and a version from `2026.07.16` through
+Activate this group when `2026.12.17` is pending and a version from `2026.07.16` through
 `2026.12.09.3` is also pending. Apply every pending entry from the clone's first pending version in
-this range through `2026.12.16.3` as one atomic group. This includes the documented pre-versioning
+this range through `2026.12.17` as one atomic group. This includes the documented pre-versioning
 catch-up path. Clones with only versions newer than `2026.12.09.3` pending use ordinary checkpoints.
 
 Why: the `2026.07.16` catch-up copies current `client/console`, UI and request helpers;
@@ -49,7 +49,7 @@ the group because the current `ChartBlock.tsx` (copied by `2026.08.02.5` and `20
 the `VerifiedColumn` type from `client/useView.ts`, and the current `server/reads.ts` (copied by
 `2026.07.23`, `2026.08.02.3` and `2026.08.02.5`) imports `server/metricsHub.ts`; only `2026.12.16`
 brings those files, so a group that stopped at `2026.12.09.4` could not typecheck. Earlier recipes
-also copy the current auth routes, whose request helper is installed by `2026.12.16.3`.
+also copy the current auth routes, whose request helper is installed by `2026.12.17`.
 
 Before the first grouped recipe, ask once whether the builder wants to adopt Proven Routes or keep
 the shipped app's **branch-point effective theme**, and record the answer. If preserving, save the
@@ -77,7 +77,7 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    choice and saved branch-point files are handled by `2026.12.09`.
 5. Apply the Metrics Hub recipe in order and continue through the session recipe. This replaces
    the Metrics Hub entry's instruction to finish the group there. Defer verification, version changes
-   and the commit until `2026.12.16.3` is applied. Then run the grouped non-version Verify checks
+   and the commit until `2026.12.17` is applied. Then run the grouped non-version Verify checks
    oldest → newest.
    The only superseded artifact assertions are:
    - Defer every intermediate exact `TEMPLATE_VERSION` value (`2026.07.16`, `2026.11.17`,
@@ -101,13 +101,13 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 6. Every other functional, security, data, install, boot and ownership check remains required after
    the group is assembled. Repeated identical current commands such as `npm run verify` may run once
    and be cited for each entry. When those checks are green, set `TEMPLATE_VERSION` to
-   `2026.12.16.3`, verify that exact value, and run `npm run check:release`. Only then make one
-   `kit upgrade: 2026.12.16.3` commit whose report lists every grouped entry. (The `2026.12.09.4`
+   `2026.12.17`, verify that exact value, and run `npm run check:release`. Only then make one
+   `kit upgrade: 2026.12.17` commit whose report lists every grouped entry. (The `2026.12.09.4`
    exact-value check is deferred like the other intermediate values in step 5.)
 
 ---
 
-## 2026.12.16.3 — keep session and request failures local
+## 2026.12.17 — keep session and request failures local
 
 Protected deployment requests now require a current Citadel access token. The session
 can refresh in place; a refused grant requires sign-in again and a temporary refresh
@@ -121,13 +121,14 @@ and request errors return a fixed response.
    `server/request-errors.ts` and `server/tokenStore.ts` match the release.
 2. In shared `server/index.ts`, ensure the access gate remains first. Add the
    `asyncRoute` and `handleRequestError` imports from `./request-errors.js`.
-   Wrap each asynchronous route or middleware with `asyncRoute(...)` and mount
-   `handleRequestError` after routes in `buildApp` and after client middleware
-   in the server startup path. Preserve all builder-owned routes and their behavior. If the
-   clone already has an error handler, keep its intended responses ahead of the generic fallback.
+   Wrap asynchronous routes and non-error middleware with `asyncRoute(...)`. Keep
+   existing four-argument error handlers unwrapped. Mount `handleRequestError` after
+   routes in `buildApp` and after client middleware in the server startup path, keeping
+   existing error handlers ahead of the fallback. Preserve all builder-owned routes and behavior.
 3. Run `npm run verify` and `npm run build`. Confirm the deployment still
    denies anonymous data requests, that OAuth sign-in and logout work, and that
-   an expired or unavailable session never reaches private data handlers.
+   an expired or unavailable session never reaches private data handlers. If the
+   clone already has an error handler, confirm it still returns its intended response.
 
 ---
 
