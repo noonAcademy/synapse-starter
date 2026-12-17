@@ -128,7 +128,7 @@ function tokenExpiresAt(tokens: StoredTokens | undefined): number {
 //   'valid'     — still fresh, no call made
 //   'refreshed' — rotated successfully, tokenStore updated
 //   'expired'   — Citadel refused the grant or the session was ended; re-auth needed
-//   'error'     — transient failure; the pair is left untouched
+//   'error'     — retry later; an unusable rotation retains its new refresh token
 export function attemptRefresh(
   deps: Pick<EndUserAuthDeps, 'oauth' | 'tokenStore' | 'refreshSkewSeconds'>,
   sessionId: string,
@@ -175,8 +175,13 @@ async function doAttemptRefresh(
       obtainedAt: Date.now(),
     };
     if (tokenExpiresAt(rotated) === 0) {
-      deps.tokenStore.delete(sessionId);
-      return 'expired';
+      // A successful rotation consumed the previous refresh token even when the new access
+      // lifetime is unusable. Keep the successor for retry while denying session access.
+      rotated.expiresIn = 0;
+      deps.tokenStore.set(sessionId, rotated);
+      retryAfter.set(rotated, rotated.obtainedAt + REFRESH_RETRY_DELAY_MS);
+      console.warn('[synapse] session refresh response missing usable expiry');
+      return 'error';
     }
     deps.tokenStore.set(sessionId, rotated);
     return 'refreshed';

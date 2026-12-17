@@ -17,6 +17,7 @@ import {
   OAuthError,
   type OAuthRefreshResult,
   type OAuthTokenResult,
+  oauthRefresh,
 } from './oauth.js';
 import { asyncRoute, handleRequestError } from './request-errors.js';
 import { createTokenStore, type TokenStore } from './tokenStore.js';
@@ -748,6 +749,54 @@ describe('deployed session authorization', () => {
       expect(store.get(sessionId)?.accessToken).toBe('at1');
       expect((await request(port, 'GET', '/api/views')).status).toBe(401);
     } finally {
+      await close();
+    }
+  });
+
+  it('retains the rotated refresh token when expiry is missing and recovers after the cooldown', async () => {
+    const store = expiredStore();
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ accessToken: 'at2', refreshToken: 'rt2' }))
+      .mockResolvedValueOnce(
+        Response.json({ accessToken: 'at3', refreshToken: 'rt3', expiresIn: 600 }),
+      );
+    const oauth = fakeOAuth({
+      refresh: (params) =>
+        oauthRefresh(
+          {
+            baseUrl: 'https://citadel.example',
+            appId: 'app_test',
+            appSecret: SECRET,
+            redirectUri: 'https://app.example/oauth/callback',
+            fetchImpl,
+          },
+          params,
+        ),
+    });
+    const deps = makeDeps({ tokenStore: store, oauth });
+    const { port, close } = await serve(buildApp({ isReplitDeployment: true, authDeps: deps }));
+    const start = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    try {
+      const unavailable = await request(port, 'GET', '/api/views', signedIn);
+      expect(unavailable.status).toBe(503);
+      expect(unavailable.headers['retry-after']).toBe('5');
+      expect(unavailable.headers['set-cookie']).toBeUndefined();
+      expect(store.get(sessionId)).toMatchObject({ refreshToken: 'rt2', expiresIn: 0 });
+
+      expect((await request(port, 'GET', '/api/views', signedIn)).status).toBe(503);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+
+      clock.mockReturnValue(start + 5_000);
+      expect((await request(port, 'GET', '/api/views', signedIn)).status).toBe(200);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(String(fetchImpl.mock.calls[1]?.[1]?.body))).toEqual({
+        refreshToken: 'rt2',
+      });
+      expect(store.get(sessionId)).toMatchObject({ accessToken: 'at3', refreshToken: 'rt3' });
+    } finally {
+      clock.mockRestore();
       await close();
     }
   });
