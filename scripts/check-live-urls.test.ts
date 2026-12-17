@@ -48,6 +48,30 @@ describe('installed kit instructions', () => {
     ]);
   });
 
+  it.each([
+    'git fetch --depth=1 template main',
+    'git fetch --no-tags --depth 1 template refs/heads/main',
+    'git -C "kit checkout" fetch template --depth=1 main',
+    'git pull --ff-only template main',
+    'git checkout --force template/main -- UPGRADE.md',
+    'git checkout -b upgrade-draft template/main',
+    'git show --no-color template/main:UPGRADE.md',
+    'git show template/main:UPGRADE.md',
+  ])('rejects a template main ref in %s', (command) => {
+    expect(checkLocal(new Map([['UPGRADE.md', `Use \`${command}\`.`]]))).toEqual(['UPGRADE.md:1']);
+  });
+
+  it.each([
+    'git fetch --depth 1 builder main',
+    'git fetch --no-tags template refs/tags/kit-2026.12.16.5',
+    'git show --no-color template/main-notes',
+    'git show --no-color template/main.notes',
+    'git show --no-color "$KIT_COMMIT:UPGRADE.md"',
+    'git checkout -- template/main',
+  ])('accepts a non-template-main operand in %s', (command) => {
+    expect(checkLocal(new Map([['UPGRADE.md', `Use \`${command}\`.`]]))).toEqual([]);
+  });
+
   it('covers the bootstrap, active upgrade and integration guides, and every skill', () => {
     const files = knowledgeFiles();
     expect(files).toContain('replit.md');

@@ -22,14 +22,29 @@ export function knowledgeFiles(): string[] {
   ];
 }
 
-const REMOTE_INSTRUCTIONS =
-  /https:\/\/(?:raw\.githubusercontent\.com\/noonAcademy\/synapse-starter\/|(?:api\.)?github\.com\/(?:repos\/)?noonAcademy\/synapse-starter\/(?:blob|raw|tree|contents)\/)|git\s+(?:(?:fetch|pull)\s+template\s+(?:refs\/heads\/)?main|(?:checkout|show)\s+template\/main)/i;
+const TEMPLATE_FILE_URL =
+  /https:\/\/(?:raw\.githubusercontent\.com\/noonAcademy\/synapse-starter\/|(?:api\.)?github\.com\/(?:repos\/)?noonAcademy\/synapse-starter\/(?:blob|raw|tree|contents)\/)/i;
+
+const GIT_ARGUMENT = /(?:"[^"]*"|'[^']*'|[^\s"'`;&|()<>]+)/.source;
+// Only value-taking options can consume the following argument. Other flags leave the ref in place.
+const GIT_VALUE_OPTION =
+  /(?:-[BbCco]|--(?:git-dir|work-tree|depth|deepen|shallow-since|shallow-exclude|filter|server-option|upload-pack|orphan))/
+    .source;
+const GIT_OPTIONS = String.raw`(?:(?:${GIT_VALUE_OPTION}\s+${GIT_ARGUMENT}|(?!${GIT_VALUE_OPTION}\s)--?[a-z][\w-]*(?:=${GIT_ARGUMENT})?)\s+)*`;
+const TEMPLATE_BRANCH_COMMAND = new RegExp(
+  String.raw`\bgit\s+${GIT_OPTIONS}(?:(?:fetch|pull)\s+${GIT_OPTIONS}template\s+${GIT_OPTIONS}(?:refs/heads/)?main|(?:checkout|show)\s+${GIT_OPTIONS}template/main)(?![\w/-]|\.[\w./-])`,
+  'i',
+);
 
 export function checkLocal(files: ReadonlyMap<string, string>): string[] {
   return Array.from(files).flatMap(([file, contents]) =>
     contents
       .split('\n')
-      .flatMap((line, index) => (REMOTE_INSTRUCTIONS.test(line) ? [`${file}:${index + 1}`] : [])),
+      .flatMap((line, index) =>
+        TEMPLATE_FILE_URL.test(line) || TEMPLATE_BRANCH_COMMAND.test(line)
+          ? [`${file}:${index + 1}`]
+          : [],
+      ),
   );
 }
 
