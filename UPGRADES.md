@@ -41,7 +41,12 @@ guide copy when no paths qualify. Keep the other copies, guided edits, and resto
 
 Apply historical checks for released guide text or links to paths selected for the managed copy,
 including guides already at the verified release. For preserved guides, confirm that the builder's
-content and any existing routes are intact. Keep template-owned guide retirements, and preserve
+content and any existing routes are intact. The clone's `npm run check:urls` checks every released
+guide the installed map classifies as Synapse-owned, including a customized guide kept during the
+copy. If that check reports a legacy mutable reference, preserve the file and get the builder's
+approval to update the reference or to record the exact path as builder-owned if the builder owns
+it. Follow the existing ownership approval process in [UPGRADE.md](UPGRADE.md#the-loop) and rerun
+verification after the approved change. Keep template-owned guide retirements, and preserve
 builder-owned files in retired directories. Runtime, theme, and rendered visual checks still apply.
 
 ## Pending-entry compatibility groups

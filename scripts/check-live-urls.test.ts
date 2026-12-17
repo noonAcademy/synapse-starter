@@ -4,7 +4,19 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { checkGuideFiles, checkLocal, knowledgeFiles } from './check-live-urls.js';
 
-const ownership = { synapseOwned: ['.agents/skills/**', 'skill/**'], shared: [], builderOwned: [] };
+const ownership = {
+  synapseOwned: [
+    'replit.md',
+    'AGENTS.md',
+    'UPGRADE.md',
+    'INTEGRATE.md',
+    'MIGRATE-SYNC.md',
+    '.agents/skills/**',
+    'skill/**',
+  ],
+  shared: [],
+  builderOwned: [],
+};
 
 describe('installed kit instructions', () => {
   it('reports a missing managed guide and checks the remaining guides', () => {
@@ -158,25 +170,32 @@ describe('installed kit instructions', () => {
     ).toBeGreaterThanOrEqual(11);
   });
 
-  it('selects only released skill guides and preserves more specific builder exceptions', () => {
+  it('selects released skill guides with more specific builder and shared exceptions', () => {
     const checkedGuide = '.agents/skills/synapse-design-system/SKILL.md';
     const builderOverride = '.agents/skills/synapse-design-system/brand.md';
+    const sharedOverride = '.agents/skills/synapse-chart/SKILL.md';
     const adjacentBuilderGuide = '.agents/skills/synapse-design-system/team-notes.md';
     const separateBuilderSkill = '.agents/skills/app-style/SKILL.md';
     const files = new Map(
-      [checkedGuide, builderOverride, adjacentBuilderGuide, separateBuilderSkill].map((file) => [
+      [
+        checkedGuide,
+        builderOverride,
+        sharedOverride,
+        adjacentBuilderGuide,
+        separateBuilderSkill,
+      ].map((file) => [
         file,
         'Read https://github.com/noonAcademy/synapse-starter/blob/main/AGENTS.md',
       ]),
     );
-    const released = knowledgeFiles({ ...ownership, builderOwned: [builderOverride] });
+    const released = knowledgeFiles({
+      ...ownership,
+      shared: [sharedOverride],
+      builderOwned: [builderOverride],
+    });
     const selected = new Map(Array.from(files).filter(([file]) => released.includes(file)));
     expect(checkLocal(selected)).toEqual([`${checkedGuide}:1`]);
     expect(knowledgeFiles(ownership)).toContain(builderOverride);
-    expect(knowledgeFiles({ ...ownership, synapseOwned: [] })).toContain(checkedGuide);
-    expect(
-      knowledgeFiles({ ...ownership, synapseOwned: [], builderOwned: ['.agents/skills/**'] }),
-    ).not.toContain(checkedGuide);
   });
 
   it('honors builder ownership for root guides and still checks released root guides', () => {
@@ -186,11 +205,21 @@ describe('installed kit instructions', () => {
     ]);
     const released = knowledgeFiles({
       ...ownership,
-      synapseOwned: [...ownership.synapseOwned, 'replit.md'],
+      synapseOwned: ownership.synapseOwned.filter((file) => file !== 'AGENTS.md'),
       builderOwned: ['AGENTS.md'],
     });
     expect(
       checkLocal(new Map(Array.from(files).filter(([file]) => released.includes(file)))),
     ).toEqual(['replit.md:1']);
+  });
+
+  it('does not try to read unassigned, shared, or builder-owned guides when missing', () => {
+    const released = knowledgeFiles({
+      synapseOwned: [],
+      shared: ['INTEGRATE.md'],
+      builderOwned: ['AGENTS.md'],
+    });
+    expect(released).toEqual([]);
+    expect(checkGuideFiles(released)).toEqual([]);
   });
 });

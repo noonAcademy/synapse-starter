@@ -29,13 +29,9 @@ function matchLength(pattern: string, path: string): number | null {
 }
 
 // Most-specific-wins across all three classes: the pattern with the longest literal prefix
-// decides the owner. Unmatched paths use the caller's default.
-export function classify(
-  path: string,
-  map: OwnershipMap,
-  defaultOwner: OwnerClass = 'builder-owned',
-): OwnerClass {
-  let owner = defaultOwner;
+// decides the owner. No match at all = builder-owned (the map's default).
+export function classify(path: string, map: OwnershipMap): OwnerClass {
+  let owner: OwnerClass = 'builder-owned';
   let best = -1;
   const classes: Array<[OwnerClass, string[]]> = [
     ['synapse-owned', map.synapseOwned],
