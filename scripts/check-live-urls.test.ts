@@ -1,9 +1,30 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkLocal, knowledgeFiles } from './check-live-urls.js';
+import { checkGuideFiles, checkLocal, knowledgeFiles } from './check-live-urls.js';
 
 const ownership = { synapseOwned: ['.agents/skills/**', 'skill/**'], shared: [], builderOwned: [] };
 
 describe('installed kit instructions', () => {
+  it('reports a missing managed guide and checks the remaining guides', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'synapse-guides-'));
+    const missing = join(directory, 'brand.md');
+    const guide = join(directory, 'AGENTS.md');
+    try {
+      writeFileSync(
+        guide,
+        'See https://github.com/noonAcademy/synapse-starter/blob/main/AGENTS.md',
+      );
+      expect(checkGuideFiles([missing, guide])).toEqual([
+        `Missing managed guide ${missing}`,
+        `${guide}:1 draws instructions from a remote file or branch`,
+      ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('accepts local guides and a link to the release catalog', () => {
     expect(
       checkLocal(

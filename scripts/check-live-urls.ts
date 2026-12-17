@@ -116,13 +116,31 @@ export function checkLocal(files: ReadonlyMap<string, string>): string[] {
   );
 }
 
+export function checkGuideFiles(files: readonly string[]): string[] {
+  const sources = new Map<string, string>();
+  const missing: string[] = [];
+  for (const file of files) {
+    try {
+      sources.set(file, readFileSync(file, 'utf8'));
+    } catch (error) {
+      if (!(error instanceof Error) || (error as NodeJS.ErrnoException).code !== 'ENOENT')
+        throw error;
+      missing.push(`Missing managed guide ${file}`);
+    }
+  }
+  const policyProblems = checkLocal(sources).map(
+    (problem) => `${problem} draws instructions from a remote file or branch`,
+  );
+  return [...missing, ...policyProblems];
+}
+
 if (!process.env.VITEST) {
   const files = process.argv.includes('--check-template-inventory')
     ? templateKnowledgeFiles()
     : knowledgeFiles(JSON.parse(readFileSync('.synapse/ownership.json', 'utf8')) as OwnershipMap);
-  const problems = checkLocal(new Map(files.map((file) => [file, readFileSync(file, 'utf8')])));
+  const problems = checkGuideFiles(files);
   for (const problem of problems) {
-    console.error(`[check-live-urls] ${problem} draws instructions from a remote file or branch`);
+    console.error(`[check-live-urls] ${problem}`);
   }
   if (problems.length > 0) {
     process.exitCode = 1;
