@@ -21,7 +21,8 @@ export interface EndUserSession extends EndUserIdentity {
 export const SESSION_COOKIE_NAME = 'synapse_enduser_session';
 
 // Identity horizon, matched to Citadel's own web session (one week). The short-lived Citadel access
-// token is refreshed behind this via the tokenStore, so the identity cookie can outlive it.
+// token is refreshed behind this via the tokenStore. The identity cookie can outlive one access
+// token, but the access gate requires a current token before serving protected responses.
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 const toBase64Url = (input: string): string => Buffer.from(input, 'utf8').toString('base64url');
@@ -161,7 +162,11 @@ export function readCookie(cookieHeader: string | undefined, name: string): stri
       continue;
     }
     if (part.slice(0, eq).trim() === name) {
-      return decodeURIComponent(part.slice(eq + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        return undefined;
+      }
     }
   }
   return undefined;

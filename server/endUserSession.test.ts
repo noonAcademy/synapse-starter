@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   type EndUserIdentity,
   readCookie,
@@ -56,5 +56,18 @@ describe('endUserSession', () => {
     expect(readCookie(header, SESSION_COOKIE_NAME)).toBe(token);
     expect(readCookie(undefined, SESSION_COOKIE_NAME)).toBeUndefined();
     expect(readCookie(header, 'missing')).toBeUndefined();
+  });
+
+  it('treats an undecodable cookie as absent without affecting another cookie', () => {
+    const decode = vi.spyOn(globalThis, 'decodeURIComponent').mockImplementationOnce(() => {
+      throw new URIError('decoding failed');
+    });
+    try {
+      const header = `${SESSION_COOKIE_NAME}=session; other=present`;
+      expect(readCookie(header, SESSION_COOKIE_NAME)).toBeUndefined();
+      expect(readCookie(header, 'other')).toBe('present');
+    } finally {
+      decode.mockRestore();
+    }
   });
 });
