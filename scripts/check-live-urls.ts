@@ -26,17 +26,18 @@ const TEMPLATE_FILE_URL =
   /https:\/\/(?:raw\.githubusercontent\.com\/noonAcademy\/synapse-starter\/|(?:api\.)?github\.com\/(?:repos\/)?noonAcademy\/synapse-starter\/(?:blob|raw|tree|contents)\/)/i;
 
 const GIT_ARGUMENT = /(?:"[^"]*"|'[^']*'|[^\s"'`;&|()<>]+)/.source;
-function gitOptions(valueOption: RegExp): string {
-  const option = valueOption.source;
-  return String.raw`(?:(?:${option}\s+${GIT_ARGUMENT}|(?!${option}\s)--?[a-z][\w-]*(?:=${GIT_ARGUMENT})?)\s+)*`;
+function gitOptions(...valueOptions: RegExp[]): string {
+  const option = `(?:${valueOptions.map((pattern) => pattern.source).join('|')})`;
+  return String.raw`(?:(?:${option}\s+${GIT_ARGUMENT}|(?!${option}\s)--?[a-zA-Z][\w-]*(?:=${GIT_ARGUMENT})?)\s+)*`;
 }
 
-const GLOBAL_OPTIONS = gitOptions(/(?:-[Cc]|--(?:git-dir|work-tree))/);
-const FETCH_OPTIONS = gitOptions(
-  /(?:-[jo]|--(?:jobs|depth|deepen|shallow-since|shallow-exclude|filter|server-option|upload-pack))/,
-);
-const CHECKOUT_OPTIONS = gitOptions(/(?:-[Bb]|--orphan)/);
-const SHOW_OPTIONS = gitOptions(/(?:-n|--max-count)/);
+const FETCH_VALUE_OPTIONS =
+  /-[jo]|--(?:jobs|depth|deepen|shallow-since|shallow-exclude|filter|server-option|upload-pack)/;
+const GLOBAL_OPTIONS = gitOptions(/-[Cc]|--(?:git-dir|work-tree)/);
+const FETCH_OPTIONS = gitOptions(FETCH_VALUE_OPTIONS);
+const PULL_OPTIONS = gitOptions(FETCH_VALUE_OPTIONS, /-[sX]|--strategy(?:-option)?/);
+const CHECKOUT_OPTIONS = gitOptions(/-[Bb]|--orphan/);
+const SHOW_OPTIONS = gitOptions(/-n|--max-count/);
 const TEMPLATE_REMOTE = /(?:template|"template"|'template')/.source;
 
 function branchOperand(ref: string): string {
@@ -48,9 +49,15 @@ function branchOperand(ref: string): string {
 
 const FETCH_REF = branchOperand('(?:refs/heads/)?main');
 const TEMPLATE_REF = branchOperand('template/main');
+const TEMPLATE_BRANCH_OPERANDS = [
+  String.raw`fetch\s+${FETCH_OPTIONS}${TEMPLATE_REMOTE}\s+${FETCH_OPTIONS}${FETCH_REF}`,
+  String.raw`pull\s+${PULL_OPTIONS}${TEMPLATE_REMOTE}\s+${PULL_OPTIONS}${FETCH_REF}`,
+  String.raw`checkout\s+${CHECKOUT_OPTIONS}${TEMPLATE_REF}`,
+  String.raw`show\s+${SHOW_OPTIONS}${TEMPLATE_REF}`,
+].join('|');
 const TEMPLATE_BRANCH_COMMAND = new RegExp(
-  String.raw`\bgit\s+${GLOBAL_OPTIONS}(?:(?:fetch|pull)\s+${FETCH_OPTIONS}${TEMPLATE_REMOTE}\s+${FETCH_OPTIONS}${FETCH_REF}|(?:checkout\s+${CHECKOUT_OPTIONS}|show\s+${SHOW_OPTIONS})${TEMPLATE_REF})`,
-  'gi',
+  String.raw`\bgit\s+${GLOBAL_OPTIONS}(?:${TEMPLATE_BRANCH_OPERANDS})`,
+  'g',
 );
 const CONTINUATION = /(?<!\\)(?:\\\\)*\\$/;
 

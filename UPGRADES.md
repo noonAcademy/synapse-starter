@@ -12,10 +12,9 @@ which applies the pending entries below. Maintainers: the rules for adding an en
 2. **Versions are `YYYY.MM.DD`**, with a `.N` suffix when one day ships twice
    (`2026.07.16`, then `2026.07.16.2`). Compare versions **numerically, part by part** —
    never as strings (`.10` sorts after `.2`).
-3. **Single hop.** Recipe file copies come from the template's **current `main`** — there are
-   no per-version snapshots. When several entries are pending, their copy steps naturally
-   converge on the same files; run every entry's *commands and guided edits* in order
-   (oldest pending → newest), and let the copies land wherever they land.
+3. **Single hop.** Copy files for every pending recipe from one verified release commit
+   (`KIT_COMMIT`). Use that commit when an older copy step or compatibility note names a
+   template branch. Run each entry's *commands and guided edits* from oldest pending to newest.
 4. **Every step is an "ensure", not a "do".** Recipes are idempotent: each step states its
    guard ("if X is absent…", "if the file still contains Y…") and skips itself when already
    satisfied. A clone of unknown vintage — or a re-run after a failure — must be safe.
@@ -32,10 +31,10 @@ before applying older recipes. Use the guide copy step in `2026.12.17.3` and kee
 installed version until its runtime upgrade completes. Use the current `npm run check:urls`
 for historical live-header and branch-URL assertions. The other entry checks still apply.
 
-Read this section before starting the oldest pending recipe. It is current upgrade metadata, not a
-historical entry: under the single-hop law, a copy in an old recipe lands today's file, and that file
-can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group changes
-checkpointing. Entries outside a declared group keep their own verification and commit.
+Read this section before starting the oldest pending recipe. It is current upgrade metadata.
+Under the single-hop law, a copy in an old recipe uses the file from the selected release, and that
+file can depend on a later pending recipe. [`UPGRADE.md`](UPGRADE.md) defines how an active group
+changes checkpointing. Entries outside a declared group keep their own verification and commit.
 
 ### Proven Routes integrated rollout — `2026.07.16` through `2026.12.17`
 
