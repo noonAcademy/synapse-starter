@@ -37,8 +37,19 @@ const FETCH_OPTIONS = gitOptions(
 );
 const CHECKOUT_OPTIONS = gitOptions(/(?:-[Bb]|--orphan)/);
 const SHOW_OPTIONS = gitOptions(/(?:-n|--max-count)/);
+const TEMPLATE_REMOTE = /(?:template|"template"|'template')/.source;
+
+function branchOperand(ref: string): string {
+  const bare = String.raw`${ref}(?![\w/-]|\.[\w./-])`;
+  const quoted = `(?:"${ref}(?:[:~^][^"]*)?"|'${ref}(?:[:~^][^']*)?')`;
+  const quotedEnd = /(?=$|[\s`;&|()<>,!?\]]|\.(?![\w./-]))/.source;
+  return `(?:${bare}|${quoted}${quotedEnd})`;
+}
+
+const FETCH_REF = branchOperand('(?:refs/heads/)?main');
+const TEMPLATE_REF = branchOperand('template/main');
 const TEMPLATE_BRANCH_COMMAND = new RegExp(
-  String.raw`\bgit\s+${GLOBAL_OPTIONS}(?:(?:fetch|pull)\s+${FETCH_OPTIONS}template\s+${FETCH_OPTIONS}(?:refs/heads/)?main|(?:checkout\s+${CHECKOUT_OPTIONS}|show\s+${SHOW_OPTIONS})template/main)(?![\w/-]|\.[\w./-])`,
+  String.raw`\bgit\s+${GLOBAL_OPTIONS}(?:(?:fetch|pull)\s+${FETCH_OPTIONS}${TEMPLATE_REMOTE}\s+${FETCH_OPTIONS}${FETCH_REF}|(?:checkout\s+${CHECKOUT_OPTIONS}|show\s+${SHOW_OPTIONS})${TEMPLATE_REF})`,
   'gi',
 );
 const CONTINUATION = /(?<!\\)(?:\\\\)*\\$/;
