@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AthenaQueryClient, AthenaRows } from './athena.js';
+import type { MetricsHubLookup, VerifiedColumn } from './metricsHub.js';
 import { createQueryCache } from './query-cache.js';
 import { readContext, runRead } from './reads.js';
 
@@ -87,6 +88,118 @@ describe('runRead', () => {
     expect(result?.configured).toBe(true);
     expect(result?.error).toBe('staging unreachable');
     expect(result?.rows).toEqual([]);
+  });
+});
+
+describe('runRead — Metrics Hub verified columns', () => {
+  const CARD = 'https://citadel.test/dashboard/athena?tab=metrics-hub&card=12';
+  const rows = [{ course_type: 'SCHOOL', course_count: 12 }];
+
+  function hubOf(
+    forRead: MetricsHubLookup['forRead'],
+    known: VerifiedColumn[] = [],
+  ): MetricsHubLookup & { reads: string[] } {
+    // Like the real lookup: a good answer becomes the list known() serves.
+    const reads: string[] = [];
+    let current = known;
+    return {
+      reads,
+      forRead: async (read) => {
+        reads.push(read);
+        current = await forRead(read);
+        return current;
+      },
+      known: () => current,
+    };
+  }
+
+  it('attaches the verified columns that the read has, in the read’s spelling', async () => {
+    const hub = hubOf(async () => [
+      { column: 'COURSE_COUNT', metric: 'Active courses', url: CARD },
+      { column: 'gone_column', metric: 'Old', url: CARD },
+    ]);
+    const result = await runRead(mockClient(rows).client, EXAMPLE, {
+      cache: createQueryCache(),
+      verified: hub,
+    });
+    expect(hub.reads).toEqual([EXAMPLE]);
+    expect(result?.rows).toHaveLength(1);
+    expect(result?.verified).toEqual([
+      { column: 'course_count', metric: 'Active courses', url: CARD },
+    ]);
+  });
+
+  it('a failing lookup never breaks the read', async () => {
+    const rejecting = hubOf(async () => {
+      throw new Error('citadel down');
+    });
+    const throwing: MetricsHubLookup = {
+      forRead: () => {
+        throw new Error('sync boom');
+      },
+      known: () => {
+        throw new Error('sync boom');
+      },
+    };
+    for (const hub of [rejecting, throwing]) {
+      const result = await runRead(mockClient(rows).client, EXAMPLE, {
+        cache: createQueryCache(),
+        verified: hub,
+      });
+      expect(result?.error).toBeNull();
+      expect(result?.rows).toHaveLength(1);
+      expect(result?.verified).toEqual([]);
+    }
+  });
+
+  it('does not wait on a slow lookup: answers with the last known list', async () => {
+    const hub = hubOf(
+      () => new Promise<VerifiedColumn[]>(() => {}),
+      [{ column: 'course_count', metric: 'Active courses', url: CARD }],
+    );
+    const started = Date.now();
+    const result = await runRead(mockClient(rows).client, EXAMPLE, {
+      cache: createQueryCache(),
+      verified: hub,
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(result?.verified).toHaveLength(1);
+  });
+
+  it('drops a mark that expired or was cleared while the rows ran', async () => {
+    let list: VerifiedColumn[] = [{ column: 'course_count', metric: 'Active courses', url: CARD }];
+    const hub: MetricsHubLookup = {
+      forRead: async () => list,
+      known: () => list,
+    };
+    const client: AthenaQueryClient = {
+      athenaQuery: async () => {
+        // Let the lookup resolve with the mark first, so the test tells the array it
+        // returned apart from the list as it is once the rows are ready.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        list = []; // the list went stale while Athena answered
+        return { columns: Object.keys(rows[0] ?? {}), rows };
+      },
+    };
+    const result = await runRead(client, EXAMPLE, { cache: createQueryCache(), verified: hub });
+    expect(result?.rows).toHaveLength(1);
+    expect(result?.verified).toEqual([]);
+  });
+
+  it('is empty when Citadel is not configured or the read failed', async () => {
+    const hub = hubOf(async () => [{ column: 'course_count', metric: 'M', url: CARD }]);
+    const offline = await runRead(null, EXAMPLE, { verified: hub });
+    expect(offline?.verified).toEqual([]);
+    expect(hub.reads).toEqual([]);
+
+    const failing: AthenaQueryClient = {
+      athenaQuery: async () => {
+        throw new Error('staging unreachable');
+      },
+    };
+    const failed = await runRead(failing, EXAMPLE, { cache: createQueryCache(), verified: hub });
+    expect(failed?.error).toBe('staging unreachable');
+    expect(failed?.verified).toEqual([]);
   });
 });
 
