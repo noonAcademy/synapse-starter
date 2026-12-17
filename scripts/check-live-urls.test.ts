@@ -157,4 +157,19 @@ describe('installed kit instructions', () => {
       knowledgeFiles({ ...ownership, synapseOwned: [], builderOwned: ['.agents/skills/**'] }),
     ).not.toContain(checkedGuide);
   });
+
+  it('honors builder ownership for root guides and still checks released root guides', () => {
+    const files = new Map([
+      ['AGENTS.md', 'See https://github.com/noonAcademy/synapse-starter/blob/main/AGENTS.md'],
+      ['replit.md', 'See https://github.com/noonAcademy/synapse-starter/blob/main/replit.md'],
+    ]);
+    const released = knowledgeFiles({
+      ...ownership,
+      synapseOwned: [...ownership.synapseOwned, 'replit.md'],
+      builderOwned: ['AGENTS.md'],
+    });
+    expect(
+      checkLocal(new Map(Array.from(files).filter(([file]) => released.includes(file)))),
+    ).toEqual(['replit.md:1']);
+  });
 });

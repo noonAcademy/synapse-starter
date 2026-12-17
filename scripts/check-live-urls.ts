@@ -23,10 +23,9 @@ const RELEASED_SKILL_GUIDES = [
 ];
 
 export function knowledgeFiles(ownership: OwnershipMap): string[] {
-  const skills = RELEASED_SKILL_GUIDES.filter(
+  return [...ACTIVE_GUIDES, ...RELEASED_SKILL_GUIDES].filter(
     (file) => classify(file, ownership, 'synapse-owned') !== 'builder-owned',
   );
-  return [...ACTIVE_GUIDES, ...skills];
 }
 
 function templateKnowledgeFiles(): string[] {

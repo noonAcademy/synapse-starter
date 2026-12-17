@@ -35,10 +35,11 @@ ownership map. The normal version checkpoints still apply.
 Use these verification replacements for the selected local-guidance release, inside or outside
 a compatibility group. Keep the other checks in each entry.
 
-- **`2026.08.02.4`** — Require `npm run verify` and `npm run check:urls` to pass. Confirm the
-  bootstrap routes to the installed rulebook with
-  `grep -Fq 'Read the local [AGENTS.md](AGENTS.md)' replit.md`. Keep the `AGENTS.md` kit
-  compatibility header check.
+- **`2026.08.02.4`** — Require `npm run verify` and `npm run check:urls` to pass. For a
+  release-owned `replit.md`, confirm its local rulebook link with
+  `grep -Fq 'Read the local [AGENTS.md](AGENTS.md)' replit.md`. For a builder-owned bootstrap,
+  confirm its preserved route works. Keep the kit compatibility header check for a
+  release-owned `AGENTS.md`.
 - **`2026.08.02.4`–`.6`** — Use `npm run check:urls` for the shipped local guides in place of
   the old fetch-live skill headers and their exact counts. Keep the visual checks in `.5` and `.6`.
 - **`2026.12.09.4`** — Verify the released design skill's local `SKILL.md` links to its installed
@@ -81,7 +82,12 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 
 1. In the `2026.07.16` broad copy, copy the current `UPGRADE.md` and `UPGRADES.md` but leave the
    branch-point `TEMPLATE_VERSION` in place until the atomic group succeeds. A missing version stays
-   missing until then. Every other catch-up copy, restore and guided edit still runs.
+   missing until then. Replace the `.github` directory copy with individual paths from the verified
+   `KIT_COMMIT`. If the clone has no installed ownership map, install the map from `KIT_COMMIT`
+   as directed by `2026.12.17.3` step 2. Before copying, select only paths classified as Synapse-owned
+   by both the pinned and installed maps. Always exclude `.github/CODEOWNERS` from this catch-up,
+   even if it is absent or both maps classify it as Synapse-owned. Preserve builder-owned, shared
+   and customized `.github` files. Every other catch-up copy, restore and guided edit still runs.
 2. Do not invent an intermediate chart palette in the `2026.08.02.5` shared `theme.css` edit.
    Branch-point custom chart tokens are already in the saved effective theme; missing chart roles
    come from current `noon.css` during the final `2026.12.09` reconciliation.
@@ -133,17 +139,20 @@ from published immutable release metadata.
 1. Verify and pin this release using the bootstrap steps in [UPGRADE.md](UPGRADE.md).
    Keep that same commit for all remaining steps.
 2. Ensure `AGENTS.md`, `replit.md`, `UPGRADE.md`, `UPGRADES.md`, `RELEASING.md`,
-   `README.md`, `INTEGRATE.md`, `MIGRATE-SYNC.md`, `skill/SKILL.md`, and each local skill guide shipped by the
-   release match it. Keep any builder-authored guides. Install the release's ownership map
-   if the clone has none. In an existing map, add the exact `.github/CODEOWNERS` builder-owned
-   exception if absent and keep the rest of the clone's ownership entries.
+   `README.md`, `INTEGRATE.md`, `MIGRATE-SYNC.md`, `skill/SKILL.md`, and each local skill guide
+   shipped by the release match it. Keep any guide the clone classifies as builder-owned. Install
+   the release's ownership map if the clone has none. In an existing map, add the exact
+   `.github/CODEOWNERS` builder-owned exception if absent and keep the rest of the clone's
+   ownership entries.
 3. Ensure `scripts/check-live-urls.ts`, `scripts/check-live-urls.test.ts`,
    `scripts/check-template-version.ts`, `scripts/verify-kit-release.ts`,
    `scripts/verify-kit-release.test.ts`, `server/kit.ts`, and `server/kit.test.ts` match the
-   pinned release. The URL check covers the released guides and respects builder-owned skill
+   pinned release. The URL check covers the released guides and respects builder-owned guide
    paths. Do not copy the template's `.github/CODEOWNERS` into a clone.
-4. Run `npm run verify` and confirm `replit.md` links to the installed `AGENTS.md` and its local
-   skill links work. Verify that the console only offers updates published as immutable releases.
+4. Run `npm run verify`. For a release-owned bootstrap, confirm that `replit.md` links to the
+   installed `AGENTS.md`. For a builder-owned bootstrap, verify its preserved route. Confirm
+   the installed guides' local skill links work and the console only offers updates published as
+   immutable releases.
 
 ---
 
