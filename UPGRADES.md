@@ -109,7 +109,7 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 
 ## 2026.12.16.4 — give each browser its own sign-in quota
 
-OAuth initiation and callback now have independent quotas for a signed browser ID.
+After the first sign-in issues a signed browser ID, returning browsers have independent initiation and callback quotas.
 An already-started callback can still use its verified state when the browser ID is
 absent. Logout has no sign-in quota. The limiter tracks each browser in the running
 process and does not depend on forwarded client addresses. A refillable app budget caps how
