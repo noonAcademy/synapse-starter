@@ -172,7 +172,8 @@ plotted columns, and the tooltip tells the reader what to do:
 | Not aligned | غير مطابق | A verified metric exists, and an analyst sent the difference to the app's owner | Not aligned with the verified metric. Check with the data team. |
 | Not verified yet | غير موثّق بعد | No analyst has verified this number | Not verified yet. Ask the data team to verify it. |
 
-The first two link to the metric's card. A chart shows no mark while a match waits for an analyst,
+The first two link to the metric's card. "Not verified yet" opens its advice on a tap or the
+keyboard. A chart shows no mark while a match waits for an analyst,
 and whenever Citadel has not said anything about the read.
 
 - `server/metricsHub.ts` also reads `notAligned`, `pending` and `reads` from
@@ -211,7 +212,7 @@ It needs no new secret, route, dependency or page change.
 
 ### Verify
 
-- `npm run verify` and `npm run build` pass.
+- `npm run verify` and `npm run build` pass. `TEMPLATE_VERSION` is `2026.12.24`.
 - `grep -q "notVerified" server/reads.ts` and `grep -q "notAlignedTitle" client/brand/strings.ts`
   both succeed.
 - With the app's secrets set, `/api/views/<read-name>` returns `verified`, `notAligned` and

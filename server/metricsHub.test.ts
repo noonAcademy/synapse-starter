@@ -213,6 +213,7 @@ describe('parseMarkList', () => {
       { columns: [good] }, // an older Citadel
       { ...whole, pending: undefined },
       { ...whole, reads: 'r' },
+      { ...whole, reads: ['r', null] },
       { ...whole, columns: [good, { ...good, url: 'nope' }] },
       { ...whole, notAligned: [{ ...good, url: 'javascript:alert(1)' }] },
       { ...whole, pending: [{ read: 'r' }] },

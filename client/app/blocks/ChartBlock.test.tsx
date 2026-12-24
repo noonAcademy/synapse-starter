@@ -238,8 +238,11 @@ describe('<ChartBlock />', () => {
     it('says a chart is not verified yet, with who to ask and no link', async () => {
       stubFetch(viewPayload({ notVerified: ['course_type', 'course_count'] }));
       render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
-      expect(await screen.findByText('Not verified yet')).toBeTruthy();
-      expect(screen.getByTitle(/Ask the data team to verify it/)).toBeTruthy();
+      const mark = await screen.findByText('Not verified yet');
+      expect(mark.title).toMatch(/Ask the data team to verify it/);
+      // A tap or the keyboard opens the same advice: nobody can hover on a phone.
+      expect(mark.tagName).toBe('SUMMARY');
+      expect(mark.closest('details')?.querySelector('p')?.textContent).toBe(mark.title);
       expect(screen.queryByRole('link')).toBeNull();
     });
 

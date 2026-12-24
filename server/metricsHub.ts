@@ -77,7 +77,11 @@ export function parseMarkList(body: unknown): MarkList | null {
   if (typeof body !== 'object' || body === null) return null;
   const { columns, notAligned, pending, reads } = body as Record<string, unknown>;
   if (!Array.isArray(columns)) return null;
-  let complete = [notAligned, pending, reads].every(Array.isArray);
+  let complete =
+    Array.isArray(notAligned) &&
+    Array.isArray(pending) &&
+    Array.isArray(reads) &&
+    reads.every(isText);
 
   const parse = <T>(items: unknown, one: (item: Record<string, unknown>) => T | null): T[] => {
     const out: T[] = [];
@@ -100,7 +104,7 @@ export function parseMarkList(body: unknown): MarkList | null {
       isText(read) && isText(column) ? { read, column } : null,
     ),
   };
-  return { ...list, reads: complete ? (reads as unknown[]).filter(isText) : [] };
+  return { ...list, reads: complete ? (reads as string[]) : [] };
 }
 
 export interface ColumnMarks {

@@ -423,16 +423,18 @@ function HubMarks({ marks }: { marks: ChartMarks }) {
         titleOf={(metrics) => t('notAlignedTitle', { metrics })}
       />
       {marks.notVerified && (
-        // There is no metric to link to. The full sentence is in the text for a screen reader,
-        // which does not read a title on plain text.
-        <span
-          title={t('notVerifiedTitle')}
-          className="inline-flex shrink-0 items-center gap-1 text-caption text-ink-muted"
-        >
-          <CircleDashed className="size-4" aria-hidden="true" />
-          <span aria-hidden="true">{t('notVerified')}</span>
-          <span className="sr-only">{t('notVerifiedTitle')}</span>
-        </span>
+        // There is no metric to link to, so it opens the advice instead: a title alone never
+        // reaches a phone or a keyboard.
+        <details className="text-caption text-ink-muted">
+          <summary
+            title={t('notVerifiedTitle')}
+            className="inline-flex cursor-pointer list-none items-center gap-1 rounded-tag hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden"
+          >
+            <CircleDashed className="size-4" aria-hidden="true" />
+            {t('notVerified')}
+          </summary>
+          <p className="mt-1">{t('notVerifiedTitle')}</p>
+        </details>
       )}
     </>
   );
