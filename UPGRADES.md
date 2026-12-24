@@ -67,6 +67,8 @@ a compatibility group. Keep the other checks in each entry.
   release-owned `AGENTS.md`.
 - **`2026.08.02.4`–`.6`** — Use `npm run check:urls` for the shipped local guides in place of
   the old fetch-live skill headers and their exact counts. Keep the visual checks in `.5` and `.6`.
+- **`2026.12.16`** — When `2026.12.24` is also pending, a chart that is not listed as verified can
+  show "Not aligned" or "Not verified yet" instead of no mark. Use that entry's table.
 - **`2026.12.09.4`** — If both design guides are installed from the release, verify that local
   `SKILL.md` links to `brand.md`. Check the shipped typography guidance for each installed release
   guide. For a preserved guide, verify the builder's existing content and route. Keep the rendered
@@ -154,6 +156,67 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    `2026.12.17`, verify that exact value, and run `npm run check:release`. Only then make one
    `kit upgrade: 2026.12.17` commit whose report lists every grouped entry. (The `2026.12.09.4`
    exact-value check is deferred like the other intermediate values in step 5.)
+
+---
+
+## 2026.12.24 — charts also say "Not aligned" and "Not verified yet"
+
+### What changed
+
+`<ChartBlock>` showed one mark, "Verified". It now shows what Citadel's Metrics Hub says about the
+plotted columns, and the tooltip tells the reader what to do:
+
+| Mark | Arabic | When | Tooltip |
+|---|---|---|---|
+| Verified | موثّق | The metric is verified and the read's query matches it | Verified by the data team, with the metric's name |
+| Not aligned | غير مطابق | A verified metric exists, and an analyst sent the difference to the app's owner | Not aligned with the verified metric. Check with the data team. |
+| Not verified yet | غير موثّق بعد | No analyst has verified this number | Not verified yet. Ask the data team to verify it. |
+
+The first two link to the metric's card. "Not verified yet" opens its advice on a tap or the
+keyboard. A chart shows no mark while a match waits for an analyst,
+and whenever Citadel has not said anything about the read.
+
+- `server/metricsHub.ts` also reads `notAligned`, `pending` and `reads` from
+  `GET /api/metrics-hub/verified`. Against an older Citadel, a 404, a failure or an answer it cannot
+  fully read, no chart says "Not verified yet". Caching and the one-hour limit are unchanged.
+- `server/reads.ts` and `client/useView.ts`: a read result also has `notAligned`
+  (`{ column, metric, url }`) and `notVerified` (column names) beside `verified`, which is unchanged.
+- `client/brand/strings.ts`: the new labels and tooltips in English and Arabic.
+- The **synapse-chart** skill explains the marks.
+
+### Why a clone should care
+
+Readers can tell a number the data team stands behind from one nobody has checked, and know who to
+ask. Expect "Not verified yet" on most charts at first: it goes away as analysts verify metrics.
+It needs no new secret, route, dependency or page change.
+
+### Recipe
+
+1. If `server/metricsHub.ts` already exists and does not contain `METRICS_HUB_VERIFIED_PATH`, it is
+   the builder's own file: do not overwrite it. Stop this entry and report the clash.
+2. Ensure these Synapse-owned paths match the pinned release:
+
+   ```text
+   server/metricsHub.ts
+   server/metricsHub.test.ts
+   server/reads.ts
+   server/reads.test.ts
+   client/useView.ts
+   client/brand/strings.ts
+   client/app/blocks/ChartBlock.tsx
+   client/app/blocks/ChartBlock.test.tsx
+   .agents/skills/synapse-chart/SKILL.md
+   ```
+
+   There is no shared or builder-owned file edit in this entry, and no package change.
+
+### Verify
+
+- `npm run verify` and `npm run build` pass. `TEMPLATE_VERSION` is `2026.12.24`.
+- `grep -q "notVerified" server/reads.ts` and `grep -q "notAlignedTitle" client/brand/strings.ts`
+  both succeed.
+- With the app's secrets set, `/api/views/<read-name>` returns `verified`, `notAligned` and
+  `notVerified` arrays, and the read's rows are the same as before.
 
 ---
 

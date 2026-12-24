@@ -1,6 +1,6 @@
 import { type LoadState, useJson } from './useJson';
 
-// A column of this view whose metric is verified in Citadel's Metrics Hub (server/metricsHub.ts).
+// A column of this view with a verified metric in Citadel's Metrics Hub (server/metricsHub.ts).
 export interface VerifiedColumn {
   column: string;
   metric: string;
@@ -20,6 +20,10 @@ export interface ViewData {
   error: string | null;
   // Optional so a page keeps working against a server from before kit 2026.12.16.
   verified?: VerifiedColumn[];
+  // Columns that don't match their verified metric, and columns not verified yet. Optional for the
+  // same reason (kit 2026.12.24).
+  notAligned?: VerifiedColumn[];
+  notVerified?: string[];
 }
 
 // The data-IN primitive. Loads a baked view's rows so you can render them ANY way you like — a

@@ -1,4 +1,4 @@
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, CircleDashed, type LucideIcon, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   Area,
@@ -145,16 +145,26 @@ function toNumber(value: unknown): number | null {
   return null;
 }
 
-// The plotted columns that Citadel's Metrics Hub lists as verified for this read. Matched
-// case-insensitively: the server already renames them to the read's spelling, but a page may
-// spell a y column differently from the SQL alias.
-function verifiedSeries(
-  verified: VerifiedColumn[] | undefined,
-  series: string[],
-): VerifiedColumn[] {
-  if (!verified || verified.length === 0) return [];
-  const wanted = new Set(series.map((s) => s.toLowerCase()));
-  return verified.filter((v) => wanted.has(v.column.toLowerCase()));
+interface ChartMarks {
+  verified: VerifiedColumn[];
+  notAligned: VerifiedColumn[];
+  notVerified: boolean;
+}
+
+// What Citadel's Metrics Hub says about the plotted columns. Matched case-insensitively: the
+// server already renames them to the read's spelling, but a page may spell a y column differently
+// from the SQL alias. "Not verified yet" is about the whole chart, so it needs every plotted
+// column to be: a chart with one verified line, or one an analyst is still looking at, never says it.
+function marksOf(view: ViewData, plotted: string[]): ChartMarks {
+  const wanted = new Set(plotted.map((s) => s.toLowerCase()));
+  const ofChart = (list: VerifiedColumn[] = []) =>
+    list.filter((v) => wanted.has(v.column.toLowerCase()));
+  const notVerified = new Set((view.notVerified ?? []).map((c) => c.toLowerCase()));
+  return {
+    verified: ofChart(view.verified),
+    notAligned: ofChart(view.notAligned),
+    notVerified: wanted.size > 0 && [...wanted].every((c) => notVerified.has(c)),
+  };
 }
 
 export interface ChartBlockProps {
@@ -292,11 +302,11 @@ function ChartBlockBody({
   // Recharts' Legend exposes no className, so wrapperStyle is the only way to size it.
   const legend = series.length > 1 ? <Legend wrapperStyle={{ fontSize: 12 }} /> : null; // theme-tokens-ignore
   const color = (i: number) => palette.series[i % palette.series.length] ?? FALLBACK_SERIES[0];
-  // A donut draws only the first y column, so only that one can earn the Metrics Hub mark.
+  // A donut draws only the first y column, so the Metrics Hub mark is about that one only.
   const plotted = type === 'donut' ? series.slice(0, 1) : series;
 
   return (
-    <ChartFrame view={view} title={title} verified={verifiedSeries(view.verified, plotted)}>
+    <ChartFrame view={view} title={title} marks={marksOf(view, plotted)}>
       {/* aria-hidden: the SVG is decorative because the same rows are published as a real table
           below. A screen-reader user gets the data, not a shrug. */}
       <div aria-hidden="true">
@@ -390,31 +400,78 @@ function ChartBlockBody({
   );
 }
 
-// The Metrics Hub mark: shown only when Citadel says a plotted column's metric is verified and
-// the read's query matches the verified definition. Nothing at all otherwise — an unverified chart
-// is not flagged, it just isn't vouched for. Driven by Citadel (server/metricsHub.ts); don't
-// remove it or fake it from the page.
-function VerifiedMark({ verified }: { verified: VerifiedColumn[] }) {
+// The Metrics Hub marks: verified, not aligned with the verified metric, or not verified yet. The
+// tooltip says what to do about it. Nothing at all when Citadel has not said, or when a match is
+// waiting for an analyst. Driven by Citadel (server/metricsHub.ts); don't remove them or fake one
+// from the page.
+function HubMarks({ marks }: { marks: ChartMarks }) {
   const { t } = useI18n();
-  const first = verified[0];
+  return (
+    <>
+      <CardMark
+        columns={marks.verified}
+        Icon={BadgeCheck}
+        tone="text-success-ink"
+        label={t('verified')}
+        titleOf={(metrics) => t('verifiedTitle', { metrics })}
+      />
+      <CardMark
+        columns={marks.notAligned}
+        Icon={TriangleAlert}
+        tone="text-warning-ink"
+        label={t('notAligned')}
+        titleOf={(metrics) => t('notAlignedTitle', { metrics })}
+      />
+      {marks.notVerified && (
+        // There is no metric to link to, so it opens the advice instead: a title alone never
+        // reaches a phone or a keyboard.
+        <details className="text-caption text-ink-muted">
+          <summary
+            title={t('notVerifiedTitle')}
+            className="inline-flex cursor-pointer list-none items-center gap-1 rounded-tag hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden"
+          >
+            <CircleDashed className="size-4" aria-hidden="true" />
+            {t('notVerified')}
+          </summary>
+          <p className="mt-1">{t('notVerifiedTitle')}</p>
+        </details>
+      )}
+    </>
+  );
+}
+
+function CardMark({
+  columns,
+  Icon,
+  tone,
+  label,
+  titleOf,
+}: {
+  columns: VerifiedColumn[];
+  Icon: LucideIcon;
+  tone: string;
+  label: string;
+  titleOf: (metrics: string) => string;
+}) {
+  const first = columns[0];
   if (!first) return null;
   // Metric names are usually Latin; the isolates keep them whole inside an Arabic sentence
   // (a title attribute can't hold a <bdi>).
-  const metrics = [...new Set(verified.map((v) => v.metric))]
+  const metrics = [...new Set(columns.map((v) => v.metric))]
     .map((m) => `\u2068${m}\u2069`)
     .join(', ');
-  const label = t('verifiedTitle', { metrics });
+  const title = titleOf(metrics);
   return (
     <a
       href={first.url}
       target="_blank"
       rel="noopener noreferrer"
-      title={label}
-      aria-label={label}
-      className="inline-flex shrink-0 items-center gap-1 rounded-tag text-caption font-semibold text-success-ink hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink"
+      title={title}
+      aria-label={title}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-tag text-caption font-semibold ${tone} hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink`}
     >
-      <BadgeCheck className="size-4" aria-hidden="true" />
-      {t('verified')}
+      <Icon className="size-4" aria-hidden="true" />
+      {label}
     </a>
   );
 }
@@ -424,12 +481,12 @@ function VerifiedMark({ verified }: { verified: VerifiedColumn[] }) {
 function ChartFrame({
   view,
   title,
-  verified = [],
+  marks,
   children,
 }: {
   view: ViewData;
   title?: string;
-  verified?: VerifiedColumn[];
+  marks?: ChartMarks;
   children: React.ReactNode;
 }) {
   const { t, formatRelative } = useI18n();
@@ -437,7 +494,7 @@ function ChartFrame({
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h3 className="text-body font-semibold text-ink">{title ?? view.title}</h3>
-        <VerifiedMark verified={verified} />
+        {marks && <HubMarks marks={marks} />}
       </div>
       <p className="text-body text-ink-muted">{view.description}</p>
       {view.configured && view.dataAsOf !== null && (

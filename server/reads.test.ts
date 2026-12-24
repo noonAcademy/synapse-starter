@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AthenaQueryClient, AthenaRows } from './athena.js';
-import type { MetricsHubLookup, VerifiedColumn } from './metricsHub.js';
+import { type MetricsHubLookup, NO_MARKS, type ReadMarks } from './metricsHub.js';
 import { createQueryCache } from './query-cache.js';
 import { readContext, runRead } from './reads.js';
 
@@ -91,13 +91,18 @@ describe('runRead', () => {
   });
 });
 
-describe('runRead — Metrics Hub verified columns', () => {
+describe('runRead — Metrics Hub marks', () => {
   const CARD = 'https://citadel.test/dashboard/athena?tab=metrics-hub&card=12';
   const rows = [{ course_type: 'SCHOOL', course_count: 12 }];
+  const marks = (over: Partial<ReadMarks>): ReadMarks => ({ ...NO_MARKS, ...over });
+  const VERIFIED = marks({
+    verified: [{ column: 'course_count', metric: 'Active courses', url: CARD }],
+    listed: true,
+  });
 
   function hubOf(
     forRead: MetricsHubLookup['forRead'],
-    known: VerifiedColumn[] = [],
+    known: ReadMarks = NO_MARKS,
   ): MetricsHubLookup & { reads: string[] } {
     // Like the real lookup: a good answer becomes the list known() serves.
     const reads: string[] = [];
@@ -114,10 +119,14 @@ describe('runRead — Metrics Hub verified columns', () => {
   }
 
   it('attaches the verified columns that the read has, in the read’s spelling', async () => {
-    const hub = hubOf(async () => [
-      { column: 'COURSE_COUNT', metric: 'Active courses', url: CARD },
-      { column: 'gone_column', metric: 'Old', url: CARD },
-    ]);
+    const hub = hubOf(async () =>
+      marks({
+        verified: [
+          { column: 'COURSE_COUNT', metric: 'Active courses', url: CARD },
+          { column: 'gone_column', metric: 'Old', url: CARD },
+        ],
+      }),
+    );
     const result = await runRead(mockClient(rows).client, EXAMPLE, {
       cache: createQueryCache(),
       verified: hub,
@@ -127,6 +136,24 @@ describe('runRead — Metrics Hub verified columns', () => {
     expect(result?.verified).toEqual([
       { column: 'course_count', metric: 'Active courses', url: CARD },
     ]);
+  });
+
+  it('attaches the columns that are not aligned and the ones not verified yet', async () => {
+    const hub = hubOf(async () =>
+      marks({
+        notAligned: [{ column: 'Course_Count', metric: 'Active courses', url: CARD }],
+        listed: true,
+      }),
+    );
+    const result = await runRead(mockClient(rows).client, EXAMPLE, {
+      cache: createQueryCache(),
+      verified: hub,
+    });
+    expect(result?.verified).toEqual([]);
+    expect(result?.notAligned).toEqual([
+      { column: 'course_count', metric: 'Active courses', url: CARD },
+    ]);
+    expect(result?.notVerified).toEqual(['course_type']);
   });
 
   it('a failing lookup never breaks the read', async () => {
@@ -148,15 +175,12 @@ describe('runRead — Metrics Hub verified columns', () => {
       });
       expect(result?.error).toBeNull();
       expect(result?.rows).toHaveLength(1);
-      expect(result?.verified).toEqual([]);
+      expect(result).toMatchObject({ verified: [], notAligned: [], notVerified: [] });
     }
   });
 
   it('does not wait on a slow lookup: answers with the last known list', async () => {
-    const hub = hubOf(
-      () => new Promise<VerifiedColumn[]>(() => {}),
-      [{ column: 'course_count', metric: 'Active courses', url: CARD }],
-    );
+    const hub = hubOf(() => new Promise<ReadMarks>(() => {}), VERIFIED);
     const started = Date.now();
     const result = await runRead(mockClient(rows).client, EXAMPLE, {
       cache: createQueryCache(),
@@ -167,7 +191,7 @@ describe('runRead — Metrics Hub verified columns', () => {
   });
 
   it('drops a mark that expired or was cleared while the rows ran', async () => {
-    let list: VerifiedColumn[] = [{ column: 'course_count', metric: 'Active courses', url: CARD }];
+    let list = VERIFIED;
     const hub: MetricsHubLookup = {
       forRead: async () => list,
       known: () => list,
@@ -177,19 +201,19 @@ describe('runRead — Metrics Hub verified columns', () => {
         // Let the lookup resolve with the mark first, so the test tells the array it
         // returned apart from the list as it is once the rows are ready.
         await new Promise((resolve) => setTimeout(resolve, 0));
-        list = []; // the list went stale while Athena answered
+        list = NO_MARKS; // the list went stale while Athena answered
         return { columns: Object.keys(rows[0] ?? {}), rows };
       },
     };
     const result = await runRead(client, EXAMPLE, { cache: createQueryCache(), verified: hub });
     expect(result?.rows).toHaveLength(1);
-    expect(result?.verified).toEqual([]);
+    expect(result).toMatchObject({ verified: [], notVerified: [] });
   });
 
   it('is empty when Citadel is not configured or the read failed', async () => {
-    const hub = hubOf(async () => [{ column: 'course_count', metric: 'M', url: CARD }]);
+    const hub = hubOf(async () => VERIFIED);
     const offline = await runRead(null, EXAMPLE, { verified: hub });
-    expect(offline?.verified).toEqual([]);
+    expect(offline).toMatchObject({ verified: [], notAligned: [], notVerified: [] });
     expect(hub.reads).toEqual([]);
 
     const failing: AthenaQueryClient = {
@@ -199,7 +223,7 @@ describe('runRead — Metrics Hub verified columns', () => {
     };
     const failed = await runRead(failing, EXAMPLE, { cache: createQueryCache(), verified: hub });
     expect(failed?.error).toBe('staging unreachable');
-    expect(failed?.verified).toEqual([]);
+    expect(failed).toMatchObject({ verified: [], notAligned: [], notVerified: [] });
   });
 });
 
