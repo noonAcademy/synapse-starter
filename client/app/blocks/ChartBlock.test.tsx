@@ -146,7 +146,7 @@ describe('<ChartBlock />', () => {
         }),
       );
       render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
-      const mark = await screen.findByRole('link', { name: /Verified in the Metrics Hub/ });
+      const mark = await screen.findByRole('link', { name: /Verified by the data team/ });
       expect(mark.textContent).toBe('Verified');
       expect(mark.getAttribute('href')).toBe(CARD);
       expect(mark.getAttribute('target')).toBe('_blank');
@@ -176,7 +176,7 @@ describe('<ChartBlock />', () => {
         />,
       );
       await screen.findByText('Active courses by type');
-      const marks = screen.getAllByRole('link', { name: /Verified in the Metrics Hub/ });
+      const marks = screen.getAllByRole('link', { name: /Verified by the data team/ });
       expect(marks).toHaveLength(1);
       expect(marks[0]?.getAttribute('title')).toMatch(/Active courses.*Active teachers/);
     });
@@ -213,10 +213,79 @@ describe('<ChartBlock />', () => {
       expect(screen.queryByText('Verified')).toBeNull();
     });
 
-    it('shows nothing against an older server that sends no verified field', async () => {
+    it('shows nothing against an older server that sends no marks', async () => {
       render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
       await screen.findByText('Active courses by type');
+      expect(screen.queryByText(/verified|not aligned/i)).toBeNull();
+    });
+
+    it('links a chart that is not aligned to the verified metric, and says who to ask', async () => {
+      stubFetch(
+        viewPayload({
+          notAligned: [{ column: 'Course_Count', metric: 'Active courses', url: CARD }],
+        }),
+      );
+      render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
+      const mark = await screen.findByRole('link', {
+        name: /Not aligned.*Check with the data team/,
+      });
+      expect(mark.textContent).toBe('Not aligned');
+      expect(mark.getAttribute('href')).toBe(CARD);
+      expect(mark.getAttribute('title')).toContain('Active courses');
       expect(screen.queryByText('Verified')).toBeNull();
+    });
+
+    it('says a chart is not verified yet, with who to ask and no link', async () => {
+      stubFetch(viewPayload({ notVerified: ['course_type', 'course_count'] }));
+      render(<ChartBlock name="courses-by-type" type="bar" x="course_type" y="course_count" />);
+      expect(await screen.findByText('Not verified yet')).toBeTruthy();
+      expect(screen.getByTitle(/Ask the data team to verify it/)).toBeTruthy();
+      expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('says not verified yet only when every plotted column is', async () => {
+      const both = {
+        columns: ['course_type', 'course_count', 'teacher_count'],
+        rows: [{ course_type: 'O2O', course_count: 610, teacher_count: 20 }],
+      };
+      stubFetch(
+        viewPayload({
+          ...both,
+          verified: [{ column: 'course_count', metric: 'Active courses', url: CARD }],
+          notVerified: ['course_type', 'teacher_count'],
+        }),
+      );
+      render(
+        <ChartBlock
+          name="courses-by-type"
+          type="bar"
+          x="course_type"
+          y={['course_count', 'teacher_count']}
+        />,
+      );
+      expect(await screen.findByText('Verified')).toBeTruthy();
+      expect(screen.queryByText('Not verified yet')).toBeNull();
+    });
+
+    it('shows a verified and a not aligned line of one chart side by side', async () => {
+      stubFetch(
+        viewPayload({
+          columns: ['course_type', 'course_count', 'teacher_count'],
+          rows: [{ course_type: 'O2O', course_count: 610, teacher_count: 20 }],
+          verified: [{ column: 'course_count', metric: 'Active courses', url: CARD }],
+          notAligned: [{ column: 'teacher_count', metric: 'Active teachers', url: `${CARD}3` }],
+        }),
+      );
+      render(
+        <ChartBlock
+          name="courses-by-type"
+          type="line"
+          x="course_type"
+          y={['course_count', 'teacher_count']}
+        />,
+      );
+      expect(await screen.findByText('Verified')).toBeTruthy();
+      expect(screen.getByText('Not aligned').closest('a')?.title).toContain('Active teachers');
     });
 
     it('only marks a drawn chart, not an empty or failed one', async () => {

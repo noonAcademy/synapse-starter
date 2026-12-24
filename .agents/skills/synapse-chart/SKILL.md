@@ -37,13 +37,18 @@ looking like one app.
   Only pass `showTable={false}` when the same figures are already on the page.
 - **Never leave a chart unlabelled.** Data is up to ~1h behind a lake that refreshes ~12h.
   `<ChartBlock>` prints "Updated …" — don't strip it. An unlabelled chart implies live.
-- **The "Verified" mark belongs to Citadel.** When a plotted `y` column is verified in Citadel's
-  Metrics Hub and the read's query matches the verified definition, `<ChartBlock>` shows a small
-  "Verified" link to the metric's card beside the title (kit `2026.12.16`; older kits have no
-  mark). Don't remove it, restyle it, or draw your own badge on a chart Citadel hasn't listed. No
-  mark means verification isn't confirmed for this chart and read, not that the metric is
-  unverified or that the number is wrong.
-  Verification happens in Citadel, never in the app.
+- **The verification marks belong to Citadel.** `<ChartBlock>` shows what Citadel's Metrics Hub
+  says about the plotted `y` columns, beside the title (kit `2026.12.24`):
+  - **Verified**: the metric is verified and the read's query matches it. Links to the metric.
+  - **Not aligned**: a verified metric exists, and the data team told the app's owner that this
+    read computes it differently. Links to the metric. Fix the read with the data team.
+  - **Not verified yet**: no analyst has verified this number. It does not mean it is wrong. Ask
+    the data team to verify it.
+  - **No mark**: a match is waiting for the data team, or Citadel has not said anything about this
+    read. Say nothing about verification from it.
+
+  Don't remove a mark, restyle it, or draw your own. A page or a query change cannot earn one:
+  verification happens in Citadel, never in the app.
 
 ## Pick the form from the shape of the data
 

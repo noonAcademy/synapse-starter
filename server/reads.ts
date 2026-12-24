@@ -6,8 +6,9 @@ import { type AthenaQueryClient, type AthenaRows, runAthenaQuery } from './athen
 import { type Metric, metricsFor } from './metrics.js';
 import {
   type MetricsHubLookup,
-  matchVerified,
+  matchMarks,
   metricsHub,
+  NO_MARKS,
   type VerifiedColumn,
 } from './metricsHub.js';
 import { getBakedQuery } from './queries/index.js';
@@ -34,6 +35,10 @@ export interface ReadResult {
   // The read's columns verified in Citadel's Metrics Hub (server/metricsHub.ts), named as this
   // read spells them. Empty when none are, when Citadel is not configured, or the read failed.
   verified: VerifiedColumn[];
+  // The read's columns that an analyst told this app's owner are not aligned with the verified
+  // metric, and the ones nobody has verified yet. Both empty whenever Citadel has not said so.
+  notAligned: VerifiedColumn[];
+  notVerified: string[];
 }
 
 // Module-level cache so hits survive across requests for the life of the process.
@@ -51,7 +56,7 @@ export function readContext(query: { name: string; title: string }): string {
 // How long a read waits for the Metrics Hub list after its rows are ready. The list is fetched
 // alongside the rows and cached for 10 minutes, so this only matters on a cold list with cached
 // rows: then the read answers with the last known list (or none) and the next read has it.
-const VERIFIED_GRACE_MS = 150;
+const MARKS_GRACE_MS = 150;
 
 function settleWithin<T>(promise: Promise<T>, ms: number, fallback: () => T): Promise<T> {
   return new Promise((resolve) => {
@@ -98,16 +103,16 @@ export async function runRead(
       cached: false,
       configured: false,
       error: null,
-      verified: [],
+      ...matchMarks(NO_MARKS, []),
     };
   }
 
   const cache = deps.cache ?? defaultCache;
   // Started before the rows so the two run side by side. Never rejects, even if the lookup throws.
   const hub = deps.verified ?? metricsHub();
-  const pendingVerified = Promise.resolve()
+  const pendingMarks = Promise.resolve()
     .then(() => hub.forRead(query.name))
-    .catch((): VerifiedColumn[] => []);
+    .catch(() => NO_MARKS);
   try {
     const { value, fetchedAt, cached } = await cache.get(query.name, () =>
       runAthenaQuery(client, query.sql, query.maxRows, readContext(query)),
@@ -115,15 +120,15 @@ export async function runRead(
     // The lookup is only a signal that a fresh list may have arrived. The marks come from the
     // list as it is now, so one that expired or was cleared while the rows ran is dropped.
     await settleWithin(
-      pendingVerified.then(() => undefined),
-      VERIFIED_GRACE_MS,
+      pendingMarks.then(() => undefined),
+      MARKS_GRACE_MS,
       () => undefined,
     );
-    let verified: VerifiedColumn[];
+    let marks = NO_MARKS;
     try {
-      verified = hub.known(query.name);
+      marks = hub.known(query.name);
     } catch {
-      verified = [];
+      // No marks: a chart without one is safe, a wrong one is not.
     }
     return {
       ...base,
@@ -134,7 +139,7 @@ export async function runRead(
       cached,
       configured: true,
       error: null,
-      verified: matchVerified(verified, value.columns),
+      ...matchMarks(marks, value.columns),
     };
   } catch (err) {
     return {
@@ -146,7 +151,7 @@ export async function runRead(
       cached: false,
       configured: true,
       error: err instanceof Error ? err.message : 'read failed',
-      verified: [],
+      ...matchMarks(NO_MARKS, []),
     };
   }
 }
