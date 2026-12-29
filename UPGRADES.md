@@ -56,6 +56,13 @@ the pre-flight checks or in a pending recipe. It installs the dependency part of
 the pending entries, because older entries need a working install for their own checks. It replaces
 no entry and skips no check.
 
+**Retry rule, for every install below.** Retry only after an edit or update that moves the blocked
+package to a version that is not blocked; confirm it with `npm ls <name> --all --package-lock-only`.
+If a pin, range or override in `package.json` holds the package back, stop and report it, and change
+it only with the builder's approval. If the resolved version did not change, or the same package is
+blocked again after its repair, restore the checkpoint, stop and report it. Never repeat an
+unchanged install, use `--force`, or work around the firewall.
+
 Before you start, all of these must be true. Otherwise stop and report the package:
 
 - Gate 1 and Gate 3 of [`UPGRADE.md`](UPGRADE.md) passed, and `2026.12.29` is pending.
@@ -67,10 +74,14 @@ Before you start, all of these must be true. Otherwise stop and report the packa
    state before its first recipe.
 2. From `2026.12.29`, apply step 1, the `vitest.config.ts` part of step 2, and steps 3 and 4. Leave
    the guides for that entry's own turn. If `2026.11.24` is also pending, make its `vite` edit with
-   step 3, and add `proxy-addr` to the `npm update` list in step 4. Its `tinypool` override is not
-   needed, because `vitest` 4 does not use `tinypool`.
+   step 3, and add `proxy-addr` to the `npm update` list in step 4. `vitest` 4 does not use `tinypool`,
+   but the builder's own packages may: if `npm ls tinypool --all --package-lock-only` still shows a
+   version lower than 2.1.2 after the first command in step 4, also make the `tinypool` edits from
+   `2026.11.24` step 2, with the builder's approval. Keep a direct range and its override the same,
+   run the first command again, and add `tinypool` to the `npm update` list.
 3. If an install still gets a 403, go on only when the package is covered as above: add it to the
-   `npm update` list and repeat step 4. Otherwise restore the checkpoint, stop and report it.
+   `npm update` list and repeat step 4 under the retry rule. Otherwise restore the checkpoint, stop
+   and report it.
 4. Run Gate 2 in full on the repaired app. If it is red, restore the checkpoint, stop and report it.
 5. On green, commit only this repair as `kit upgrade: dependency repair`. Do not change
    `TEMPLATE_VERSION`: no entry is complete yet.
@@ -80,7 +91,9 @@ Before you start, all of these must be true. Otherwise stop and report the packa
 
 A clone with no `TEMPLATE_VERSION` file cannot use this repair, because its SDK is not vendored yet.
 Follow the `2026.07.16` catch-up. If the fresh install in its step 8 gets a 403 for a package in the
-`2026.12.29` table, make that entry's step 3 edits in `package.json` and repeat step 8.
+`2026.12.29` table, make that entry's step 3 edits in `package.json`. Repeat step 8 only if those
+edits change the blocked version. They do not change a builder's own pin, such as `cross-spawn` at
+`7.0.6`: a fresh install would pick it again, so follow the retry rule instead.
 
 ## Pending-entry compatibility groups
 
