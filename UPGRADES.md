@@ -49,6 +49,54 @@ it. Follow the existing ownership approval process in [UPGRADE.md](UPGRADE.md#th
 verification after the approved change. Keep template-owned guide retirements, and preserve
 builder-owned files in retired directories. Runtime, theme, and rendered visual checks still apply.
 
+## Blocked dependency repair
+
+Use this when `npm install` fails only with a 403 because Replit blocks a package version, either in
+the pre-flight checks or in a pending recipe. It installs the dependency part of `2026.12.29` before
+the pending entries, because older entries need a working install for their own checks. It replaces
+no entry and skips no check.
+
+**Retry rule, for every install below.** Retry only after an edit or update that moves the blocked
+package to a version that is not blocked; confirm it with `npm ls <name> --all --package-lock-only`.
+If a pin, range or override in `package.json` holds the package back, stop and report it, and change
+it only with the builder's approval. If the resolved version did not change, or the same package is
+blocked again after its repair, restore the checkpoint, stop and report it. Never repeat an
+unchanged install, use `--force`, or work around the firewall.
+
+Before you start, all of these must be true. Otherwise stop and report the package:
+
+- Gate 1 and Gate 3 of [`UPGRADE.md`](UPGRADE.md) passed, and `2026.12.29` is pending.
+- The clone has a `TEMPLATE_VERSION` file and installs the SDK from `vendor/`.
+- The 403 names a package in the `2026.12.29` table at a version lower than its "Now" version. If
+  `2026.11.24` is also pending, its table counts too.
+
+1. If the 403 came from a recipe, restore the last commit or checkpoint. For a group, that is the
+   state before its first recipe.
+2. From the `2026.12.29` recipe, apply its step 1, the `vitest.config.ts` part of its step 2, and its
+   steps 3 and 4. Leave the guides for that entry's own turn. If `2026.11.24` is also pending, make
+   the `vite` edit from step 2 of the `2026.11.24` recipe together with step 3 of the `2026.12.29`
+   recipe, and add `proxy-addr` to the `npm update` list in step 4 of the `2026.12.29` recipe.
+   `vitest` 4 does not use `tinypool`, but the builder's own packages may: if
+   `npm ls tinypool --all --package-lock-only` still shows a version lower than 2.1.2 after the first
+   command in step 4 of the `2026.12.29` recipe, also make the `tinypool` edits from step 2 of the
+   `2026.11.24` recipe, with the builder's approval. Keep a direct range and its override the same,
+   run that first command again, and add `tinypool` to the same `npm update` list.
+3. If an install still gets a 403, go on only when the package is covered as above: add it to the
+   `npm update` list in step 4 of the `2026.12.29` recipe, and repeat that update and the install
+   after it under the retry rule. Otherwise restore the checkpoint, stop and report it.
+4. Run Gate 2 in full on the repaired app. If it is red, restore the checkpoint, stop and report it.
+5. On green, commit only this repair as `kit upgrade: dependency repair`. Do not change
+   `TEMPLATE_VERSION`: no entry is complete yet.
+6. Start [the loop](UPGRADE.md#the-loop), or start the interrupted recipe or group again. Apply every
+   pending entry in the usual order, with its own checks, version and commit. `2026.12.29` keeps its
+   place: its finished steps are skipped, and its remaining steps and full Verify still run.
+
+A clone with no `TEMPLATE_VERSION` file cannot use this repair, because its SDK is not vendored yet.
+Follow the `2026.07.16` catch-up. If the fresh install in its step 8 gets a 403 for a package in the
+`2026.12.29` table, make that entry's step 3 edits in `package.json`. Repeat step 8 only if those
+edits change the blocked version. They do not change a builder's own pin, such as `cross-spawn` at
+`7.0.6`: a fresh install would pick it again, so follow the retry rule instead.
+
 ## Pending-entry compatibility groups
 
 When `2026.12.17.3` is pending, copy the local guides from its step 2 and the three checker files
@@ -156,6 +204,116 @@ Apply the grouped recipes oldest → newest, with only these replacements:
    `2026.12.17`, verify that exact value, and run `npm run check:release`. Only then make one
    `kit upgrade: 2026.12.17` commit whose report lists every grouped entry. (The `2026.12.09.4`
    exact-value check is deferred like the other intermediate values in step 5.)
+
+---
+
+## 2026.12.29 — dependency security updates, with Node 20 kept
+
+### What changed
+
+`npm audit` reported 12 vulnerable packages in the kit's lockfile: 1 critical, 7 high and 4
+moderate. It now reports none, with and without the development packages.
+
+| Package | Was | Now | Used by |
+|---|---|---|---|
+| `express` | 4.22.2 | 4.22.3 | the server (direct, `^4.21.2` → `^4.22.3`) |
+| `body-parser` | 1.20.6 | 1.20.9 | `express` |
+| `qs` | 6.15.3 | 6.16.3 | `express`, `body-parser` |
+| `es-toolkit` | 1.50.0 | 1.54.0 | `recharts` |
+| `nanoid` | 3.3.16 | 3.3.20 | `vite` |
+| `source-map-js` | 1.2.1 | 1.3.0 | `vite`, `tailwindcss` |
+| `semver` | 6.3.1 | 6.3.2 | `@vitejs/plugin-react` |
+| `cross-spawn` | 7.0.6 | 7.1.2 | `cross-env` (development) |
+| `ws` | 8.21.1 | 8.23.4 | `jsdom` (development) |
+| `parse5` | 7.3.0 | 8.1.1 | `jsdom` (development) |
+| `jsdom` | 26.1.0 | 27.0.1 | component tests (direct, `^26.1.0` → `^27.0.1`) |
+| `vitest`, `@vitest/mocker` | 3.2.7 | 4.1.12 | tests (direct, `^3.2.6` → `^4.1.12`) |
+
+- `vitest.config.ts` starts the test workers with `--experimental-require-module` only on a Node
+  release that needs it for `jsdom` 27, such as 20.17 and 20.18. Node 20.19 and later do not use it.
+- The [blocked dependency repair](#blocked-dependency-repair) covers a clone that can't install
+  because Replit blocks an old package. [`UPGRADE.md`](UPGRADE.md) Gates 2 and 3 point to it and
+  verify the release without installed dependencies.
+- The kit no longer has a `tinypool` override, because `vitest` 4 does not use `tinypool`.
+
+### Why a clone should care
+
+A clone keeps the vulnerable versions its own lockfile names until it applies this entry. App
+code, routes, secrets and the SDK packages in `vendor/` do not change.
+
+The app still runs on Node 20 or later. The component tests, and so `npm run verify` and a
+deployment build, need a newer Node 20: use 20.19 or later. They also pass on 20.18 with this
+lockfile, but some test packages ask for 20.19, so `npm install` prints `EBADENGINE` warnings there
+(and fails if the clone sets `engine-strict`). They can't run on 20.0 to 20.16.
+
+### Recipe (every step is an ensure — skip what's already true)
+
+1. Check `node -v`. On 20.0 to 20.16, stop and ask the builder to update Node 20 first. On 20.17 or
+   20.18, continue and recommend 20.19 or later. If the blocked dependency repair
+   already ran, its steps are done here too: check them, and continue with what is left.
+2. **Copy from the pinned release** (Synapse-owned): `vitest.config.ts`, and `UPGRADE.md` under the
+   guide ownership rule above. If the builder customized `vitest.config.ts`, keep their file and add
+   only the two constants (`needsRequireEsmFlag`, `requireEsm`) and the `...requireEsm` line in
+   `test`. If their `test` already sets `execArgv`, add the two flags to that list instead, only when
+   `needsRequireEsmFlag` is true.
+3. **Guided edit — `package.json`** (shared; never copy the kit's file over it, and leave every
+   other dependency, script and override alone):
+   - `express`: if it is a `4.x` range lower than `^4.22.3`, set it to `"^4.22.3"`. Leave a 5.x
+     range as it is.
+   - `jsdom`: if it is present and lower than `^27.0.1`, set it to `"^27.0.1"`.
+   - `vitest`: if it is present and lower than `^4.1.12`, set it to `"^4.1.12"`. If the builder
+     added a package that must match the `vitest` version (`@vitest/ui`, `@vitest/coverage-*`,
+     `@vitest/browser` or `@vitest/browser-*`), set it to the same range. Leave other `@vitest/*`
+     packages as they are.
+   - Keep each dependency in its current section. Leave an existing `tinypool` override; it does
+     nothing with `vitest` 4.
+4. **Update the lockfile**, then install. Do not copy the kit's lockfile, and do not use
+   `npm audit fix --force`: it can change the builder's own packages to new major versions.
+
+   ```bash
+   npm install --package-lock-only --ignore-scripts
+   npm audit --package-lock-only
+   # Name only the packages from the table that the audit still lists, for example:
+   npm update body-parser qs es-toolkit nanoid source-map-js semver cross-spawn ws \
+     --package-lock-only --ignore-scripts
+   git diff package-lock.json   # only these packages and what they need should change
+   npm install
+   ```
+
+   Two known npm failures in the first command have a tested way on. Keep the app's lockfile and the
+   step 3 edits, and do not change the registry or any firewall setting:
+
+   - **404 for `@tailwindcss/oxide-wasm32-wasi-<version>.tgz`** (an optional package; seen on Replit
+     with npm 10.8.2). For this 404 only, replace the lockfile-only commands with this update, then
+     review the lockfile diff and run `npm install`:
+
+     ```bash
+     npm update body-parser qs es-toolkit nanoid source-map-js semver cross-spawn ws --ignore-scripts
+     ```
+
+   - **`Cannot read properties of null (reading 'edgesOut')`** (seen with Node 22.24.0 and npm
+     10.9.9). Retry only the first command with npm 11, which needs Node 20.17 or later, or 22.9 or
+     later. This does not change the installed npm. Then continue from `npm audit` above:
+
+     ```bash
+     npm exec --yes --package=npm@11.21.3 -- npm install --package-lock-only --ignore-scripts
+     ```
+
+   If npm reports a dependency or override conflict, stop and report it. Never use `--force`. To undo
+   the entry, restore the last commit or checkpoint and run `npm install` again.
+
+5. If a test the builder wrote fails only because of `vitest` 4, do not edit it without their
+   approval. Show them the failure and the
+   [Vitest migration guide](https://vitest.dev/guide/migration.html).
+
+### Verify
+
+- `npm audit` and `npm audit --omit=dev` list none of the packages in the table. If they list a
+  package the builder added, report it and leave the choice to them.
+- `npm run verify` and `npm run build` pass, and the app starts.
+- The `package.json` changes from this entry, including any made by the blocked dependency repair,
+  are only the edits in step 3.
+- When these checks pass, set `TEMPLATE_VERSION` to `2026.12.29`.
 
 ---
 

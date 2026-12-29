@@ -55,6 +55,11 @@ When in doubt about a path: it's builder-owned. Skip it and flag it in the repor
     `npm install` without a `GITHUB_TOKEN`. If install is the only thing failing, and it's
     failing on GitHub Packages auth, proceed — the vendoring step of the catch-up entry is
     the cure — and run this gate's boot check immediately after that entry's install step.
+  - Known exception: Replit blocks package versions with known vulnerabilities, so an older
+    lockfile can fail `npm install` with a 403. If that 403 is the only failure, do Gate 3 next,
+    then follow the [blocked dependency repair](UPGRADES.md#blocked-dependency-repair) in the
+    verified release's `UPGRADES.md`. It runs this gate in full before any pending entry starts.
+    If it does not cover the package, stop and report it.
 
 - [ ] **Gate 3 — Verify and pin an immutable release.** Select the desired stable version
   from the [template releases](https://github.com/noonAcademy/synapse-starter/releases). Use an
@@ -63,13 +68,22 @@ When in doubt about a path: it's builder-owned. Skip it and flag it in the repor
   version in `TEMPLATE_VERSION` before reading any release instructions or changing clone files.
   Record the tag and full commit in the upgrade report and keep using that commit if interrupted.
 
-  If the installed kit has the verifier, run
-  `npx --no-install tsx scripts/verify-kit-release.ts <version>` from the clone root and use
-  its output as `KIT_COMMIT`. For an older clone without the verifier, run the
-  [shell verification commands](#verify-the-release-source) inside the existing clone.
+  Choose one verification method before you start:
+
+  - **Local verifier**: when `scripts/verify-kit-release.ts` exists and
+    `node_modules/.bin/tsx -e 0` succeeds. Run
+    `npx --no-install tsx scripts/verify-kit-release.ts <version>` from the clone root and use its
+    output as `KIT_COMMIT`.
+  - **Shell commands**: when the clone has no verifier, or its dependencies are not installed (for
+    example after a blocked `npm install`). First compare the selected version with the clone's
+    `TEMPLATE_VERSION` numerically, part by part, and continue only if it is newer; a missing file
+    counts as older. Then run the [shell verification commands](#verify-the-release-source) inside
+    the existing clone. They make the same release, attestation and version checks.
+
   Set `KIT_COMMIT` to the recorded full hash in each new shell.
 
   Stop if any step fails, or if the selected version is not newer than the clone's installed kit.
+  A failed verification is final: never retry it with the other method.
   Fetch and verification do not install or execute kit code. A clone's `origin` should point to
   the builder's repository. If it still points to the template, rename it to `template` before
   upgrading to prevent accidental pushes. You can fetch a release from the canonical URL without
@@ -149,6 +163,8 @@ test "$(git show "${KIT_COMMIT:?}:TEMPLATE_VERSION")" = "$kit_version"
    - Run the entry's **Verify** section (or `npm run verify` once it exists). **Any red:
      STOP.** Fix only what the upgrade itself broke; if the failure is pre-existing or
      unclear, roll back to the branch point and report instead.
+   - If an install in a recipe or group fails only because Replit blocks a package with a 403, use
+     the [blocked dependency repair](UPGRADES.md#blocked-dependency-repair).
    - On green: set `TEMPLATE_VERSION` to that entry's version and commit the entry as one
      commit (`kit upgrade: <version>`). A later failure then resumes from here, not from
      scratch.
