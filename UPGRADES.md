@@ -49,6 +49,39 @@ it. Follow the existing ownership approval process in [UPGRADE.md](UPGRADE.md#th
 verification after the approved change. Keep template-owned guide retirements, and preserve
 builder-owned files in retired directories. Runtime, theme, and rendered visual checks still apply.
 
+## Blocked dependency repair
+
+Use this when `npm install` fails only with a 403 because Replit blocks a package version, either in
+the pre-flight checks or in a pending recipe. It installs the dependency part of `2026.12.29` before
+the pending entries, because older entries need a working install for their own checks. It replaces
+no entry and skips no check.
+
+Before you start, all of these must be true. Otherwise stop and report the package:
+
+- Gate 1 and Gate 3 of [`UPGRADE.md`](UPGRADE.md) passed, and `2026.12.29` is pending.
+- The clone has a `TEMPLATE_VERSION` file and installs the SDK from `vendor/`.
+- The 403 names a package in the `2026.12.29` table at a version lower than its "Now" version. If
+  `2026.11.24` is also pending, its table counts too.
+
+1. If the 403 came from a recipe, restore the last commit or checkpoint. For a group, that is the
+   state before its first recipe.
+2. From `2026.12.29`, apply step 1, the `vitest.config.ts` part of step 2, and steps 3 and 4. Leave
+   the guides for that entry's own turn. If `2026.11.24` is also pending, make its `vite` edit with
+   step 3, and add `proxy-addr` to the `npm update` list in step 4. Its `tinypool` override is not
+   needed, because `vitest` 4 does not use `tinypool`.
+3. If an install still gets a 403, go on only when the package is covered as above: add it to the
+   `npm update` list and repeat step 4. Otherwise restore the checkpoint, stop and report it.
+4. Run Gate 2 in full on the repaired app. If it is red, restore the checkpoint, stop and report it.
+5. On green, commit only this repair as `kit upgrade: dependency repair`. Do not change
+   `TEMPLATE_VERSION`: no entry is complete yet.
+6. Start [the loop](UPGRADE.md#the-loop), or start the interrupted recipe or group again. Apply every
+   pending entry in the usual order, with its own checks, version and commit. `2026.12.29` keeps its
+   place: its finished steps are skipped, and its remaining steps and full Verify still run.
+
+A clone with no `TEMPLATE_VERSION` file cannot use this repair, because its SDK is not vendored yet.
+Follow the `2026.07.16` catch-up. If the fresh install in its step 8 gets a 403 for a package in the
+`2026.12.29` table, make that entry's step 3 edits in `package.json` and repeat step 8.
+
 ## Pending-entry compatibility groups
 
 When `2026.12.17.3` is pending, copy the local guides from its step 2 and the three checker files
@@ -183,8 +216,9 @@ moderate. It now reports none, with and without the development packages.
 
 - `vitest.config.ts` starts the test workers with `--experimental-require-module` only on a Node
   release that needs it for `jsdom` 27, such as 20.17 and 20.18. Node 20.19 and later do not use it.
-- [`UPGRADE.md`](UPGRADE.md) Gate 2 says what to do when Replit blocks an old package before the
-  upgrade can start.
+- The [blocked dependency repair](#blocked-dependency-repair) covers a clone that can't install
+  because Replit blocks an old package. [`UPGRADE.md`](UPGRADE.md) Gates 2 and 3 point to it and
+  verify the release without installed dependencies.
 - The kit no longer has a `tinypool` override, because `vitest` 4 does not use `tinypool`.
 
 ### Why a clone should care
@@ -200,8 +234,8 @@ lockfile, but some test packages ask for 20.19, so `npm install` prints `EBADENG
 ### Recipe (every step is an ensure — skip what's already true)
 
 1. Check `node -v`. On 20.0 to 20.16, stop and ask the builder to update Node 20 first. On 20.17 or
-   20.18, continue and recommend 20.19 or later. If Gate 2 was deferred because Replit blocks a
-   package in the table, run it right after step 4.
+   20.18, continue and recommend 20.19 or later. If the blocked dependency repair
+   already ran, its steps are done here too: check them, and continue with what is left.
 2. **Copy from the pinned release** (Synapse-owned): `vitest.config.ts`, and `UPGRADE.md` under the
    guide ownership rule above. If the builder customized `vitest.config.ts`, keep their file and add
    only the two constants (`needsRequireEsmFlag`, `requireEsm`) and the `...requireEsm` line in
@@ -262,7 +296,8 @@ lockfile, but some test packages ask for 20.19, so `npm install` prints `EBADENG
 - `npm audit` and `npm audit --omit=dev` list none of the packages in the table. If they list a
   package the builder added, report it and leave the choice to them.
 - `npm run verify` and `npm run build` pass, and the app starts.
-- `git diff` on `package.json` shows only the edits in step 3.
+- The `package.json` changes from this entry, including any made by the blocked dependency repair,
+  are only the edits in step 3.
 - When these checks pass, set `TEMPLATE_VERSION` to `2026.12.29`.
 
 ---
