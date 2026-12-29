@@ -72,16 +72,18 @@ Before you start, all of these must be true. Otherwise stop and report the packa
 
 1. If the 403 came from a recipe, restore the last commit or checkpoint. For a group, that is the
    state before its first recipe.
-2. From `2026.12.29`, apply step 1, the `vitest.config.ts` part of step 2, and steps 3 and 4. Leave
-   the guides for that entry's own turn. If `2026.11.24` is also pending, make its `vite` edit with
-   step 3, and add `proxy-addr` to the `npm update` list in step 4. `vitest` 4 does not use `tinypool`,
-   but the builder's own packages may: if `npm ls tinypool --all --package-lock-only` still shows a
-   version lower than 2.1.2 after the first command in step 4, also make the `tinypool` edits from
-   `2026.11.24` step 2, with the builder's approval. Keep a direct range and its override the same,
-   run the first command again, and add `tinypool` to the `npm update` list.
+2. From the `2026.12.29` recipe, apply its step 1, the `vitest.config.ts` part of its step 2, and its
+   steps 3 and 4. Leave the guides for that entry's own turn. If `2026.11.24` is also pending, make
+   the `vite` edit from step 2 of the `2026.11.24` recipe together with step 3 of the `2026.12.29`
+   recipe, and add `proxy-addr` to the `npm update` list in step 4 of the `2026.12.29` recipe.
+   `vitest` 4 does not use `tinypool`, but the builder's own packages may: if
+   `npm ls tinypool --all --package-lock-only` still shows a version lower than 2.1.2 after the first
+   command in step 4 of the `2026.12.29` recipe, also make the `tinypool` edits from step 2 of the
+   `2026.11.24` recipe, with the builder's approval. Keep a direct range and its override the same,
+   run that first command again, and add `tinypool` to the same `npm update` list.
 3. If an install still gets a 403, go on only when the package is covered as above: add it to the
-   `npm update` list and repeat step 4 under the retry rule. Otherwise restore the checkpoint, stop
-   and report it.
+   `npm update` list in step 4 of the `2026.12.29` recipe, and repeat that update and the install
+   after it under the retry rule. Otherwise restore the checkpoint, stop and report it.
 4. Run Gate 2 in full on the repaired app. If it is red, restore the checkpoint, stop and report it.
 5. On green, commit only this repair as `kit upgrade: dependency repair`. Do not change
    `TEMPLATE_VERSION`: no entry is complete yet.
