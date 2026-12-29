@@ -55,6 +55,11 @@ When in doubt about a path: it's builder-owned. Skip it and flag it in the repor
     `npm install` without a `GITHUB_TOKEN`. If install is the only thing failing, and it's
     failing on GitHub Packages auth, proceed — the vendoring step of the catch-up entry is
     the cure — and run this gate's boot check immediately after that entry's install step.
+  - Known exception: Replit blocks package versions with known vulnerabilities, so an older
+    lockfile can fail `npm install` with a 403. If that 403 is the only failure, do Gate 3, then
+    check that a pending entry in the verified release's `UPGRADES.md` updates the package it
+    names. If one does, proceed, and run this gate immediately after that entry's install step.
+    If none does, stop and report the package.
 
 - [ ] **Gate 3 — Verify and pin an immutable release.** Select the desired stable version
   from the [template releases](https://github.com/noonAcademy/synapse-starter/releases). Use an

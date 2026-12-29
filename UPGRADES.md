@@ -159,6 +159,114 @@ Apply the grouped recipes oldest → newest, with only these replacements:
 
 ---
 
+## 2026.12.29 — dependency security updates, with Node 20 kept
+
+### What changed
+
+`npm audit` reported 12 vulnerable packages in the kit's lockfile: 1 critical, 7 high and 4
+moderate. It now reports none, with and without the development packages.
+
+| Package | Was | Now | Used by |
+|---|---|---|---|
+| `express` | 4.22.2 | 4.22.3 | the server (direct, `^4.21.2` → `^4.22.3`) |
+| `body-parser` | 1.20.6 | 1.20.9 | `express` |
+| `qs` | 6.15.3 | 6.16.3 | `express`, `body-parser` |
+| `es-toolkit` | 1.50.0 | 1.54.0 | `recharts` |
+| `nanoid` | 3.3.16 | 3.3.20 | `vite` |
+| `source-map-js` | 1.2.1 | 1.3.0 | `vite`, `tailwindcss` |
+| `semver` | 6.3.1 | 6.3.2 | `@vitejs/plugin-react` |
+| `cross-spawn` | 7.0.6 | 7.1.2 | `cross-env` (development) |
+| `ws` | 8.21.1 | 8.23.4 | `jsdom` (development) |
+| `parse5` | 7.3.0 | 8.1.1 | `jsdom` (development) |
+| `jsdom` | 26.1.0 | 27.0.1 | component tests (direct, `^26.1.0` → `^27.0.1`) |
+| `vitest`, `@vitest/mocker` | 3.2.7 | 4.1.12 | tests (direct, `^3.2.6` → `^4.1.12`) |
+
+- `vitest.config.ts` starts the test workers with `--experimental-require-module` only on a Node
+  release that needs it for `jsdom` 27, such as 20.17 and 20.18. Node 20.19 and later do not use it.
+- [`UPGRADE.md`](UPGRADE.md) Gate 2 says what to do when Replit blocks an old package before the
+  upgrade can start.
+- The kit no longer has a `tinypool` override, because `vitest` 4 does not use `tinypool`.
+
+### Why a clone should care
+
+A clone keeps the vulnerable versions its own lockfile names until it applies this entry. App
+code, routes, secrets and the SDK packages in `vendor/` do not change.
+
+The app still runs on Node 20 or later. The component tests, and so `npm run verify` and a
+deployment build, need a newer Node 20: use 20.19 or later. They also pass on 20.18 with this
+lockfile, but some test packages ask for 20.19, so `npm install` prints `EBADENGINE` warnings there
+(and fails if the clone sets `engine-strict`). They can't run on 20.0 to 20.16.
+
+### Recipe (every step is an ensure — skip what's already true)
+
+1. Check `node -v`. On 20.0 to 20.16, stop and ask the builder to update Node 20 first. On 20.17 or
+   20.18, continue and recommend 20.19 or later. If Gate 2 was deferred because Replit blocks a
+   package in the table, run it right after step 4.
+2. **Copy from the pinned release** (Synapse-owned): `vitest.config.ts`, and `UPGRADE.md` under the
+   guide ownership rule above. If the builder customized `vitest.config.ts`, keep their file and add
+   only the two constants (`needsRequireEsmFlag`, `requireEsm`) and the `...requireEsm` line in
+   `test`. If their `test` already sets `execArgv`, add the two flags to that list instead, only when
+   `needsRequireEsmFlag` is true.
+3. **Guided edit — `package.json`** (shared; never copy the kit's file over it, and leave every
+   other dependency, script and override alone):
+   - `express`: if it is a `4.x` range lower than `^4.22.3`, set it to `"^4.22.3"`. Leave a 5.x
+     range as it is.
+   - `jsdom`: if it is present and lower than `^27.0.1`, set it to `"^27.0.1"`.
+   - `vitest`: if it is present and lower than `^4.1.12`, set it to `"^4.1.12"`. If the builder
+     added a package that must match the `vitest` version (`@vitest/ui`, `@vitest/coverage-*`,
+     `@vitest/browser` or `@vitest/browser-*`), set it to the same range. Leave other `@vitest/*`
+     packages as they are.
+   - Keep each dependency in its current section. Leave an existing `tinypool` override; it does
+     nothing with `vitest` 4.
+4. **Update the lockfile**, then install. Do not copy the kit's lockfile, and do not use
+   `npm audit fix --force`: it can change the builder's own packages to new major versions.
+
+   ```bash
+   npm install --package-lock-only --ignore-scripts
+   npm audit --package-lock-only
+   # Name only the packages from the table that the audit still lists, for example:
+   npm update body-parser qs es-toolkit nanoid source-map-js semver cross-spawn ws \
+     --package-lock-only --ignore-scripts
+   git diff package-lock.json   # only these packages and what they need should change
+   npm install
+   ```
+
+   Two known npm failures in the first command have a tested way on. Keep the app's lockfile and the
+   step 3 edits, and do not change the registry or any firewall setting:
+
+   - **404 for `@tailwindcss/oxide-wasm32-wasi-<version>.tgz`** (an optional package; seen on Replit
+     with npm 10.8.2). For this 404 only, replace the lockfile-only commands with this update, then
+     review the lockfile diff and run `npm install`:
+
+     ```bash
+     npm update body-parser qs es-toolkit nanoid source-map-js semver cross-spawn ws --ignore-scripts
+     ```
+
+   - **`Cannot read properties of null (reading 'edgesOut')`** (seen with Node 22.24.0 and npm
+     10.9.9). Retry only the first command with npm 11, which needs Node 20.17 or later, or 22.9 or
+     later. This does not change the installed npm. Then continue from `npm audit` above:
+
+     ```bash
+     npm exec --yes --package=npm@11.21.3 -- npm install --package-lock-only --ignore-scripts
+     ```
+
+   If npm reports a dependency or override conflict, stop and report it. Never use `--force`. To undo
+   the entry, restore the last commit or checkpoint and run `npm install` again.
+
+5. If a test the builder wrote fails only because of `vitest` 4, do not edit it without their
+   approval. Show them the failure and the
+   [Vitest migration guide](https://vitest.dev/guide/migration.html).
+
+### Verify
+
+- `npm audit` and `npm audit --omit=dev` list none of the packages in the table. If they list a
+  package the builder added, report it and leave the choice to them.
+- `npm run verify` and `npm run build` pass, and the app starts.
+- `git diff` on `package.json` shows only the edits in step 3.
+- When these checks pass, set `TEMPLATE_VERSION` to `2026.12.29`.
+
+---
+
 ## 2026.12.24 — charts also say "Not aligned" and "Not verified yet"
 
 ### What changed
